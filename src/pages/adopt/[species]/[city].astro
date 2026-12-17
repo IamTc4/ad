@@ -1,0 +1,127 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import SwipeHub from '../../../components/SwipeHub';
+import { cities, seedAnimals } from '../../../data/animals';
+
+const { species = 'dogs', city = 'pune' } = Astro.params;
+const cityMeta = cities.find((c) => c.slug === city) ?? cities[0];
+const speciesSingular = species === 'cats' ? 'cat' : 'dog';
+const speciesLabel = species === 'cats' ? 'cats' : 'dogs';
+
+const cityAnimals = seedAnimals.filter(
+  (a) => a.listingType === 'adoption_ready' && a.status !== 'adopted' && a.citySlug === cityMeta.slug && a.species === speciesSingular,
+);
+
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
+const breadcrumbSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteOrigin}/` },
+    { '@type': 'ListItem', position: 2, name: 'Adopt', item: `${siteOrigin}/adopt` },
+    { '@type': 'ListItem', position: 3, name: `Adopt ${speciesLabel} in ${cityMeta.name}`, item: `${siteOrigin}/adopt/${speciesLabel}/${cityMeta.slug}` },
+  ],
+};
+
+const itemListSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: `Adopt stray ${speciesLabel} in ${cityMeta.name}`,
+  itemListElement: cityAnimals.map((animal, index) => ({
+    '@type': 'ListItem',
+    position: index + 1,
+    url: `${siteOrigin}/animal/${animal.slug}`,
+    name: `${animal.name} (${animal.ageLabel}, ${animal.area})`,
+  })),
+};
+
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [
+    {
+      '@type': 'Question',
+      name: `How do I adopt a stray ${speciesSingular} in ${cityMeta.name} for free?`,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: `Browse community-posted ${speciesLabel} in ${cityMeta.name} on Apna Dost, check their photos and shared location, and adopt directly at zero fee. Vaccinations and vet checks are arranged by the adopter or poster.`,
+      },
+    },
+    {
+      '@type': 'Question',
+      name: `Are ${cityMeta.name} Indies vaccinated and sterilised before adoption?`,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: `${cityMeta.vetTip}`,
+      },
+    },
+  ],
+};
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+---
+
+<BaseLayout
+  title={`Adopt Stray ${species === 'cats' ? 'Cats & Kittens' : 'Dogs & Indie Puppies'} in ${cityMeta.name} | Apna Dost`}
+  description={`Discover community-posted stray ${speciesLabel} and road-born litters in ${cityMeta.name} (${cityMeta.nameHi}) for ₹0 adoption. View photos, shared areas, and care details.`}
+  jsonLd={[breadcrumbSchema, itemListSchema, faqSchema]}
+>
+  <section class="section-band" style="padding-bottom: var(--space-md);">
+    <div class="container">
+      <nav aria-label="Breadcrumb" style="font-size: 0.875rem; color: var(--color-muted); margin-bottom: var(--space-sm);">
+        <a href="/">Home</a> / <a href="/adopt">Catalog</a> / <span>{cityMeta.name} ({cityMeta.nameHi})</span>
+      </nav>
+      <h1>Adopt stray {speciesLabel} in {cityMeta.name}</h1>
+      <p class="hero-lead" style="margin-top: var(--space-sm);">
+        Zero-fee community adoption in {cityMeta.name}. {cityMeta.vetTip} Updated 16 Dec 2026.
+      </p>
+      <div class="filter-strip" style="margin-top: var(--space-md);">
+        <a href={`/adopt/dogs/${cityMeta.slug}`} class="chip-btn" style="text-decoration: none;" aria-pressed={species === 'dogs'}>
+          Indie dogs in {cityMeta.name}
+        </a>
+        <a href={`/adopt/cats/${cityMeta.slug}`} class="chip-btn" style="text-decoration: none;" aria-pressed={species === 'cats'}>
+          Street cats in {cityMeta.name}
+        </a>
+        <a href="/adopt" class="chip-btn" style="text-decoration: none;">
+          Full E-Com Catalog
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <SwipeHub
+    client:load
+    initialAnimals={seedAnimals}
+    initialCity={cityMeta.slug}
+    initialSpecies={speciesSingular}
+  />
+
+  <section class="section-band section-band-tinted">
+    <div class="container">
+      <h2>Available {speciesLabel} in {cityMeta.name} and local FAQs</h2>
+      {cityAnimals.length > 0 && (
+        <ul style="margin: 16px 0 28px; padding-left: 1.2rem; display: grid; gap: 8px;">
+          {cityAnimals.map((a) => (
+            <li>
+              <a href={`/animal/${a.slug}`} style="font-weight: 600;">{a.name}</a>, {a.ageLabel} ({a.coat}) in {a.area}, {a.city} — posted via {a.ngoName}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div style="display: grid; gap: 16px; max-width: 70ch;">
+        <div>
+          <h3>How do I adopt a stray {speciesSingular} in {cityMeta.name} for free?</h3>
+          <p style="color: var(--color-muted); margin-top: 4px;">
+            Browse community listings, check the posted neighbourhood/location and photos, and visit safely in daylight to meet the pet. Adopters or posters arrange vaccinations and vet care directly.
+          </p>
+        </div>
+        <div>
+          <h3>Who handles vaccinations and sterilisation?</h3>
+          <p style="color: var(--color-muted); margin-top: 4px;">
+            Adopters or community posters arrange routine vaccinations, deworming, and ABC sterilisation directly with a local clinic. This platform is an open community board, not a shelter or vet clinic.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

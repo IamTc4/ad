@@ -1,0 +1,118 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { guides } from '../../data/guides';
+
+const { slug } = Astro.params;
+const guide = guides.find((g) => g.slug === slug);
+
+if (!guide) {
+  Astro.response.status = 404;
+}
+
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
+const schemas = guide
+  ? [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: guide.title,
+        author: { '@type': 'Person', name: guide.reviewedBy },
+        dateModified: guide.reviewedDate,
+        mainEntityOfPage: `${siteOrigin}/guides/${guide.slug}`,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: guide.faqs.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+        })),
+      },
+    ]
+  : undefined;
+---
+
+<BaseLayout
+  title={guide ? `${guide.title} | Apna Dost` : 'Guide not found | Apna Dost'}
+  description={guide ? guide.directAnswer.slice(0, 155) : 'Indian stray dog and cat care guide.'}
+  jsonLd={schemas}
+>
+  {guide ? (
+    <article class="section-band">
+      <div class="container" style="max-width: 780px; display: grid; gap: 24px;">
+        <nav aria-label="Breadcrumb" style="font-size: 0.875rem; color: var(--color-muted);">
+          <a href="/">Home</a> / <a href="/guides">Guides</a> / <span>{guide.shortTitle}</span>
+        </nav>
+
+        <div>
+          <h1>{guide.title}</h1>
+          <p style="font-size: 0.9375rem; color: var(--color-muted); margin-top: 10px;">
+            Reviewed by {guide.reviewedBy} on {guide.reviewedDate}
+          </p>
+        </div>
+
+        <div class="panel-block" style="background-color: var(--color-surface-alt);">
+          <strong style="font-size: 0.9375rem; color: var(--color-primary-text);">Quick answer</strong>
+          <p style="font-size: 1.0625rem;">{guide.directAnswer}</p>
+        </div>
+
+        <p>{guide.summary}</p>
+
+        <div>
+          <h2 style="font-size: 1.75rem; margin-bottom: 12px;">Action checklist</h2>
+          <ol style="display: grid; gap: 12px; padding-left: 1.3rem;">
+            {guide.steps.map((step) => (
+              <li>{step}</li>
+            ))}
+          </ol>
+        </div>
+
+        {guide.comparisonRows && (
+          <div style="overflow-x: auto;">
+            <h2 style="font-size: 1.75rem; margin-bottom: 12px;">Side-by-side comparison</h2>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--color-rule)' }}>
+                  <th style={{ padding: '10px 8px' }}>Factor</th>
+                  <th style={{ padding: '10px 8px' }}>Adopted Indie</th>
+                  <th style={{ padding: '10px 8px' }}>Purchased Breed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {guide.comparisonRows.map((row) => (
+                  <tr style={{ borderBottom: '1px solid var(--color-rule)' }}>
+                    <td style={{ padding: '10px 8px', fontWeight: '600' }}>{row.topic}</td>
+                    <td style={{ padding: '10px 8px' }}>{row.indie}</td>
+                    <td style={{ padding: '10px 8px', color: 'var(--color-muted)' }}>{row.pedigree}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div>
+          <h2 style="font-size: 1.75rem; margin-bottom: 12px;">Common questions</h2>
+          <div style="display: grid; gap: 16px;">
+            {guide.faqs.map((faq) => (
+              <div class="panel-block">
+                <h3>{faq.question}</h3>
+                <p style="color: var(--color-muted);">{faq.answer}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div style="padding-top: 12px;">
+          <a href="/adopt" class="btn btn-primary">Browse adoptable buddies</a>
+        </div>
+      </div>
+    </article>
+  ) : (
+    <section class="container section-band">
+      <h1>Guide not found</h1>
+      <a href="/guides" class="btn btn-primary" style="margin-top: 16px;">View all care guides</a>
+    </section>
+  )}
+</BaseLayout>

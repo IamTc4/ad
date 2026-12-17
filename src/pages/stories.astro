@@ -1,0 +1,85 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { seedAnimals } from '../data/animals';
+
+const adoptedStories = seedAnimals.filter((a) => a.status === 'adopted');
+const waitingNow = seedAnimals.filter((a) => a.listingType === 'adoption_ready' && a.status !== 'adopted').slice(0, 3);
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
+
+const schemas = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteOrigin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Adopted Indie Stories', item: `${siteOrigin}/stories` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Adopted Indian Indie Dogs and Cats Stories',
+    itemListElement: adoptedStories.map((a, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      url: `${siteOrigin}/animal/${a.slug}`,
+      name: `${a.name} adopted in ${a.area}, ${a.city}`,
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title="Adopted Indie Dog & Cat Success Stories in India | Apna Dost"
+  description="Read transition stories of street dogs and community cats thriving in Indian apartments after zero-fee NGO adoption."
+  jsonLd={schemas}
+>
+  <section class="section-band">
+    <div class="container">
+      <h1>Adopted glow-up stories</h1>
+      <p class="hero-lead" style="margin: 10px 0 28px;">
+        Adopted profiles stay online to celebrate homes and help waiting buddies get found.
+      </p>
+
+      <div class="animal-grid">
+        {adoptedStories.map((animal) => (
+          <article class="grid-card">
+            <a href={`/animal/${animal.slug}`} class="grid-card-media">
+              <img src={animal.image} alt={animal.imageAlt} width={480} height={600} />
+            </a>
+            <div class="grid-card-body">
+              <div>
+                <h3><a href={`/animal/${animal.slug}`} style="text-decoration:none;">{animal.name}</a></h3>
+                <p class="grid-card-meta">{animal.area}, {animal.city} ({animal.ngoName})</p>
+              </div>
+              <p style="font-size: 0.9375rem; color: var(--color-muted);">{animal.adoptedNote || animal.story}</p>
+              <a href={`/animal/${animal.slug}`} class="btn btn-secondary btn-sm">Read {animal.name}’s page</a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section-band section-band-tinted">
+    <div class="container">
+      <h2>Still waiting for their turn</h2>
+      <div class="animal-grid" style="margin-top: 24px;">
+        {waitingNow.map((animal) => (
+          <article class="grid-card">
+            <a href={`/animal/${animal.slug}`} class="grid-card-media">
+              <img src={animal.image} alt={animal.imageAlt} width={480} height={600} loading="lazy" />
+            </a>
+            <div class="grid-card-body">
+              <div>
+                <h3><a href={`/animal/${animal.slug}`} style="text-decoration:none;">{animal.name}</a></h3>
+                <p class="grid-card-meta">{animal.ageLabel}, {animal.area}, {animal.city}</p>
+              </div>
+              <a href={`/animal/${animal.slug}`} class="btn btn-primary btn-sm">Meet {animal.name}</a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

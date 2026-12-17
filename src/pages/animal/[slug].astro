@@ -1,0 +1,206 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AnimalDetailActions from '../../components/AnimalDetailActions';
+import AnimalMediaGallery from '../../components/AnimalMediaGallery';
+import MapExplorer from '../../components/MapExplorer';
+import { seedAnimals, type AnimalGalleryPhoto } from '../../data/animals';
+
+const { slug } = Astro.params;
+const animal = seedAnimals.find((a) => a.slug === slug);
+
+if (!animal) {
+  Astro.response.status = 404;
+}
+
+const photos: AnimalGalleryPhoto[] = animal
+  ? animal.gallery && animal.gallery.length > 0
+    ? animal.gallery
+    : [
+        {
+          url: animal.image,
+          alt: animal.imageAlt,
+          caption: `${animal.name} in ${animal.area}, ${animal.city}`,
+          width: 720,
+          height: 900,
+        },
+      ]
+  : [];
+
+const similarAnimals = animal
+  ? seedAnimals.filter((a) => a.id !== animal.id && a.listingType === 'adoption_ready' && a.status !== 'adopted').slice(0, 3)
+  : [];
+
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
+const animalSchemas = animal
+  ? [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: `Adopt ${animal.name} in ${animal.area}, ${animal.city}`,
+        url: `${siteOrigin}/animal/${animal.slug}`,
+        primaryImageOfPage: `${siteOrigin}${photos[0].url}`,
+        image: photos.map((p) => ({
+          '@type': 'ImageObject',
+          contentUrl: p.url.startsWith('http') ? p.url : `${siteOrigin}${p.url}`,
+          caption: p.caption || p.alt,
+          name: p.alt,
+        })),
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'INR',
+        availability: animal.status === 'adopted' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+        itemOffered: {
+          '@type': 'Thing',
+          name: `${animal.name} (${animal.coat})`,
+          description: animal.story,
+        },
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Place',
+        name: `${animal.area}, ${animal.city}`,
+        geo: {
+          '@type': 'GeoCoordinates',
+          latitude: animal.latPublic,
+          longitude: animal.lngPublic,
+        },
+      },
+      ...(animal.videoUrl
+        ? [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'VideoObject',
+              name: `${animal.name} adoption clip in ${animal.area}, ${animal.city}`,
+              description: animal.story,
+              thumbnailUrl: `${siteOrigin}${photos[0].url}`,
+              contentUrl: animal.videoUrl,
+              uploadDate: animal.createdAt,
+            },
+          ]
+        : []),
+    ]
+  : undefined;
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+---
+
+<BaseLayout
+  title={animal ? `Adopt ${animal.name}, ${animal.ageLabel} in ${animal.area}, ${animal.city} | Apna Dost` : 'Animal not found | Apna Dost'}
+  description={animal ? `${animal.story.slice(0, 148)}...` : 'Browse adoptable Indian stray dogs and cats.'}
+  ogImage={animal?.image}
+  jsonLd={animalSchemas}
+>
+  {animal ? (
+    <>
+      <section class="container detail-grid">
+        <div>
+          <AnimalMediaGallery client:load animalName={animal.name} photos={photos} videoUrl={animal.videoUrl} />
+
+          <div style="margin-top: 24px;">
+            <p style="font-size: 0.875rem; color: var(--color-muted); margin-bottom: 8px;">
+              Poster-shared location pin (visit safely in daylight)
+            </p>
+            <MapExplorer client:visible animals={[animal]} center={[animal.lngPublic, animal.latPublic]} zoom={13} height="280px" />
+          </div>
+        </div>
+
+        <div style="display: grid; gap: 20px;">
+          <nav aria-label="Breadcrumb" style="font-size: 0.875rem; color: var(--color-muted);">
+            <a href="/">Home</a> / <a href="/adopt">Catalog</a> / <a href={`/adopt/${animal.species}s/${animal.citySlug}`}>{animal.city}</a> / <span>{animal.name}</span>
+          </nav>
+
+          <div>
+            {animal.status === 'adopted' && (
+              <p style="display:inline-block; padding: 4px 12px; border-radius: 999px; background: var(--color-save-tint); color: var(--color-save); font-weight: 700; margin-bottom: 8px;">
+                Adopted! Forever home found
+              </p>
+            )}
+            <h1>{animal.name}</h1>
+            <p class="hero-lead" style="margin-top: 6px;">
+              {animal.ageLabel} ({animal.sex}) in {animal.area}, {animal.city} — posted via {animal.ngoName}
+            </p>
+          </div>
+
+          {animal.adoptedNote && (
+            <div class="hinge-prompt-block" style="background-color: var(--color-save-tint);">
+              <strong>Adoption update</strong>
+              <p>{animal.adoptedNote}</p>
+            </div>
+          )}
+
+          <p>{animal.story}</p>
+
+          <div style="display: grid; gap: 12px;">
+            {animal.prompts.map((p) => (
+              <div class="hinge-prompt-block">
+                <div class="prompt-question">{p.question}</div>
+                <p class="prompt-answer">{p.answer}</p>
+              </div>
+            ))}
+          </div>
+
+          <div class="vitals-grid">
+            <div class="vital-item" data-ok={animal.vaccinated}>Vaccinated: {animal.vaccinated ? 'Yes' : 'Pending'}</div>
+            <div class="vital-item" data-ok={animal.sterilised}>Sterilised (ABC): {animal.sterilised ? 'Yes' : 'Scheduled'}</div>
+            <div class="vital-item" data-ok={animal.houseTrained}>House-trained: {animal.houseTrained ? 'Yes' : 'Learning'}</div>
+            <div class="vital-item" data-ok={animal.goodWithKids}>Kid-friendly: {animal.goodWithKids ? 'Yes' : 'Calm adult home'}</div>
+          </div>
+
+          <AnimalDetailActions client:load animal={animal} />
+        </div>
+      </section>
+
+      {/* Crawlable Photo Gallery Section for Google Images */}
+      <section class="section-band" style="border-top: 1px solid var(--color-rule);">
+        <div class="container">
+          <h2>Photo gallery of {animal.name}</h2>
+          <p class="section-lead" style="margin-top: 8px;">
+            Multiple angles help adopters understand temperament and help search engines index real Indie photos.
+          </p>
+          <div class="detail-figure-grid">
+            {photos.map((photo, idx) => (
+              <figure class="detail-figure">
+                <img
+                  src={photo.url}
+                  alt={photo.alt}
+                  width={photo.width || 720}
+                  height={photo.height || 960}
+                  loading={idx === 0 ? undefined : 'lazy'}
+                />
+                <figcaption>{photo.caption || photo.alt}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section class="section-band section-band-tinted">
+        <div class="container">
+          <h2>Similar buddies waiting nearby</h2>
+          <div class="animal-grid" style="margin-top: 24px;">
+            {similarAnimals.map((sim) => (
+              <article class="grid-card">
+                <a href={`/animal/${sim.slug}`} class="grid-card-media">
+                  <img src={sim.image} alt={sim.imageAlt} width={480} height={600} loading="lazy" />
+                </a>
+                <div class="grid-card-body">
+                  <h3><a href={`/animal/${sim.slug}`} style="text-decoration:none;">{sim.name}</a></h3>
+                  <p class="grid-card-meta">{sim.area}, {sim.city}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+    </>
+  ) : (
+    <section class="container section-band">
+      <h1>Buddy profile not found</h1>
+      <p style="color: var(--color-muted); margin: 12px 0 20px;">This listing may have moved or been removed.</p>
+      <a href="/adopt" class="btn btn-primary">Browse available dogs and cats</a>
+    </section>
+  )}
+</BaseLayout>

@@ -1,0 +1,32 @@
+name: Keep-Alive and Weekly DB Backup
+
+on:
+  schedule:
+    # Runs every 3 days at 04:00 UTC to keep free-tier Supabase active
+    - cron: '0 4 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_ANON_KEY != '' }}
+    steps:
+      - name: Ping Supabase REST endpoint
+        run: |
+          curl -fsS "${{ secrets.SUPABASE_URL }}/rest/v1/public_animals?select=id&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" > /dev/null
+
+  weekly-backup:
+    runs-on: ubuntu-latest
+    # Runs only on Mondays (day 1) when DATABASE_URL secret is configured
+    if: ${{ secrets.DATABASE_URL != '' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '0 4 */3 * *') }}
+    steps:
+      - name: Run pg_dump backup artifact
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          pg_dump "${{ secrets.DATABASE_URL }}" --no-owner --no-acl -Fc -f backup.dump
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_number }}
+          path: backup.dump
+          retention-days: 30

@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AdminQueue from '../components/AdminQueue';
+---
+
+<BaseLayout
+  title="Community Moderation Queue | Apna Dost"
+  description="Approve community stray animal posts, review local submissions, and manage enquiries."
+  noindex={true}
+>
+  <section class="section-band">
+    <div class="container">
+      <h1>Community moderation</h1>
+      <p class="hero-lead" style="margin: 10px 0 28px;">
+        Review pending animal posts before publishing live.
+      </p>
+      <AdminQueue client:load />
+    </div>
+  </section>
+</BaseLayout>

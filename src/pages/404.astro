@@ -1,0 +1,25 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+Astro.response.status = 404;
+---
+
+<BaseLayout
+  title="Page Not Found | Apna Dost"
+  description="The requested adoption page was not found. Browse community-posted stray dogs and cats across Indian cities."
+  noindex={true}
+>
+  <section class="section-band">
+    <div class="container" style="max-width: 700px;">
+      <h1>Page not found (404)</h1>
+      <p class="hero-lead" style="margin: 12px 0 24px;">
+        This buddy profile or guide link may have moved. Jump back into our live adoption catalog or swipe deck.
+      </p>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+        <a href="/adopt" class="btn btn-primary">Browse E-Com Catalog</a>
+        <a href="/#discover" class="btn btn-secondary">Open Swipe Deck</a>
+        <a href="/guides" class="btn btn-secondary">Read Care Guides</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

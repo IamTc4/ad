@@ -1,0 +1,45 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Privacy Policy (DPDP Act, 2023) | Apna Dost"
+  description="How Apna Dost minimizes personal data, strips camera EXIF metadata from photos, and publishes poster-shared animal locations."
+>
+  <section class="section-band">
+    <div class="container" style="max-width: 780px; display: grid; gap: 20px;">
+      <h1>Privacy Policy</h1>
+      <p style="color: var(--color-muted);">
+        Last updated: December 2026. Designed around data minimisation and India&apos;s Digital Personal Data Protection Act, 2023 (DPDP Act).
+      </p>
+
+      <div class="panel-block">
+        <h2>1. Data Minimisation &amp; No Tracking Ads</h2>
+        <p style="color: var(--color-muted);">
+          Browsing animals, guides, and city pages requires no account and sets no advertising or third-party tracking cookies. Theme preference, swipe progress, and local shortlists are stored in your own browser storage.
+        </p>
+      </div>
+
+      <div class="panel-block">
+        <h2>2. Photo EXIF Stripping &amp; Public Animal Locations</h2>
+        <p style="color: var(--color-muted);">
+          Uploaded photos are re-encoded in-browser to strip camera EXIF metadata before transmission. The neighbourhood and map pin entered by the poster are displayed publicly on the animal&apos;s page so adopters can locate the animal—do not enter private home addresses or personal phone numbers if you wish to keep them private.
+        </p>
+      </div>
+
+      <div class="panel-block">
+        <h2>3. Information Collected on Submissions</h2>
+        <p style="color: var(--color-muted);">
+          When you submit a stray listing or enquiry, we aim to store only the minimum details needed for the public post and moderation. Personal emails are never shown publicly.
+        </p>
+      </div>
+
+      <div class="panel-block">
+        <h2>4. Your Rights &amp; Data Deletion</h2>
+        <p style="color: var(--color-muted);">
+          Under the DPDP Act, 2023, you may request access, correction, or deletion of your submitted listings, photos, or enquiry details at any time via the <a href="/grievance">Rights &amp; Grievance Desk</a>.
+        </p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

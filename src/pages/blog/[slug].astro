@@ -1,0 +1,144 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { blogArticles } from '../../data/blog';
+
+const { slug } = Astro.params;
+const post = blogArticles.find((item) => item.slug === slug);
+
+if (!post) {
+  Astro.response.status = 404;
+}
+
+const related = post
+  ? blogArticles.filter((item) => item.slug !== post.slug && item.category === post.category).slice(0, 4)
+  : [];
+
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
+const schemas = post
+  ? [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteOrigin}/` },
+          { '@type': 'ListItem', position: 2, name: 'Blog', item: `${siteOrigin}/blog` },
+          { '@type': 'ListItem', position: 3, name: post.title, item: `${siteOrigin}/blog/${post.slug}` },
+        ],
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: post.title,
+        description: post.metaDescription,
+        keywords: post.targetKeyword,
+        datePublished: post.publishedDate,
+        dateModified: post.updatedDate,
+        author: { '@type': 'Organization', name: post.reviewedBy },
+        publisher: { '@type': 'Organization', name: 'Apna Dost', url: siteOrigin },
+        mainEntityOfPage: `${siteOrigin}/blog/${post.slug}`,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: post.faqs.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+        })),
+      },
+    ]
+  : undefined;
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+---
+
+<BaseLayout
+  title={post ? `${post.title} | Apna Dost` : 'Article not found | Apna Dost'}
+  description={post ? post.metaDescription : 'Indian stray dog and cat adoption blog.'}
+  jsonLd={schemas}
+>
+  {post ? (
+    <>
+      <article class="section-band">
+        <div class="container" style="max-width: 780px; display: grid; gap: 24px;">
+          <nav aria-label="Breadcrumb" style="font-size: 0.875rem; color: var(--color-muted);">
+            <a href="/">Home</a> / <a href="/blog">Blog</a> / <span>{post.category}</span>
+          </nav>
+
+          <div>
+            <h1>{post.title}</h1>
+            <p style="font-size: 0.9375rem; color: var(--color-muted); margin-top: 10px;">
+              Reviewed by {post.reviewedBy}, updated {post.updatedDate}, {post.readingMinutes} min read
+            </p>
+          </div>
+
+          <div class="panel-block" style="background-color: var(--color-surface-alt);">
+            <strong style="font-size: 0.9375rem; color: var(--color-primary-text);">Direct answer</strong>
+            <p style="font-size: 1.0625rem;">{post.directAnswer}</p>
+          </div>
+
+          {post.sections.map((section) => (
+            <section style="display: grid; gap: 8px;">
+              <h2 style="font-size: 1.625rem;">{section.heading}</h2>
+              <p>{section.body}</p>
+            </section>
+          ))}
+
+          <section>
+            <h2 style="font-size: 1.625rem; margin-bottom: 12px;">Action checklist</h2>
+            <ol style="display: grid; gap: 10px; padding-left: 1.3rem;">
+              {post.checklist.map((step) => (
+                <li>{step}</li>
+              ))}
+            </ol>
+          </section>
+
+          <section>
+            <h2 style="font-size: 1.625rem; margin-bottom: 12px;">Frequently asked questions</h2>
+            <div style="display: grid; gap: 14px;">
+              {post.faqs.map((faq) => (
+                <div class="panel-block">
+                  <h3>{faq.question}</h3>
+                  <p style="color: var(--color-muted);">{faq.answer}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <div class="encourage-band">
+            <div>
+              <h3>Ready to meet waiting buddies?</h3>
+              <p style="color: var(--color-muted); margin-top: 4px;">
+                Browse road-born puppies, kittens, and calm adult Indies at ₹0 adoption fee.
+              </p>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+              <a href="/adopt" class="btn btn-primary">Browse E-Com Catalog</a>
+              <a href="/#discover" class="btn btn-secondary">Open Swipe Deck</a>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <section class="section-band section-band-tinted">
+        <div class="container">
+          <h2>More in {post.category}</h2>
+          <div class="blog-grid" style="margin-top: 20px;">
+            {related.map((item) => (
+              <article class="panel-block">
+                <h3><a href={`/blog/${item.slug}`} style="text-decoration: none;">{item.title}</a></h3>
+                <p style="color: var(--color-muted); font-size: 0.9375rem;">{item.directAnswer.slice(0, 115)}…</p>
+                <a href={`/blog/${item.slug}`} class="btn btn-secondary btn-sm">Read article</a>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+    </>
+  ) : (
+    <section class="container section-band">
+      <h1>Blog article not found</h1>
+      <a href="/blog" class="btn btn-primary" style="margin-top: 16px;">View all 50 adoption articles</a>
+    </section>
+  )}
+</BaseLayout>

@@ -1,0 +1,34 @@
+{
+  "version": "1.0",
+  "publisher": {
+    "name": "Apna Dost",
+    "url": "https://apnadost.pages.dev",
+    "description": "Zero-budget Indian stray dog and cat community adoption board for finders, adopters, and collaborating NGOs."
+  },
+  "resources": [
+    {
+      "name": "Adoptable Animals Open JSON Feed",
+      "mediaType": "application/json",
+      "url": "https://apnadost.pages.dev/feeds/adoptable.json",
+      "description": "List of community-posted dogs and cats for free adoption across Indian cities with poster-shared coordinates."
+    },
+    {
+      "name": "Adoptable Animals RSS Feed",
+      "mediaType": "application/rss+xml",
+      "url": "https://apnadost.pages.dev/feeds/adoptable.xml",
+      "description": "RSS 2.0 feed for search aggregators, bots, and local community channels."
+    },
+    {
+      "name": "LLMs Summary",
+      "mediaType": "text/markdown",
+      "url": "https://apnadost.pages.dev/llms.txt",
+      "description": "Structured directory of city adoption hubs, care guides, and safety rules."
+    },
+    {
+      "name": "XML & Image Sitemap",
+      "mediaType": "application/xml",
+      "url": "https://apnadost.pages.dev/sitemap.xml",
+      "description": "All crawlable pages and animal gallery images."
+    }
+  ]
+}

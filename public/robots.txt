@@ -1,0 +1,77 @@
+# Apna Dost robots.txt — Welcomes classic search engines and AI search/answer engines
+# Note: Private moderation and API routes are blocked.
+
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /api
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /api
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /api
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+Disallow: /api
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin
+Disallow: /api
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /api
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Claude-User
+Allow: /
+Disallow: /admin
+Disallow: /api
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+Disallow: /api
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /api
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /admin
+Disallow: /api
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin
+Disallow: /api
+
+User-agent: Applebot
+Allow: /
+Disallow: /admin
+Disallow: /api
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+Sitemap: https://apnadost.pages.dev/sitemap.xml

@@ -1,0 +1,19 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostAnimalForm from '../components/PostAnimalForm';
+---
+
+<BaseLayout
+  title="Post a Stray Dog or Cat in 60 Seconds | Apna Dost"
+  description="Upload compressed photos, pin an approximate neighbourhood location, and notify nearby Indian animal welfare volunteers."
+>
+  <section class="section-band">
+    <div class="container" style="max-width: 760px;">
+      <h1>Help a stray get noticed</h1>
+      <p class="hero-lead" style="margin: 10px 0 28px;">
+        Attach a photo, pick the animal’s status, and pin the neighbourhood.
+      </p>
+      <PostAnimalForm client:load />
+    </div>
+  </section>
+</BaseLayout>

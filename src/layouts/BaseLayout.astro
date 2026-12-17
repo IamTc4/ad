@@ -1,0 +1,206 @@
+---
+import '../styles/base.css';
+import '../styles/app.css';
+import { getCopy, type Locale } from '../data/i18n';
+
+interface Props {
+  title: string;
+  description: string;
+  lang?: Locale;
+  canonicalPath?: string;
+  ogImage?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  noindex?: boolean;
+}
+
+const {
+  title,
+  description,
+  lang = 'en',
+  canonicalPath = Astro.url.pathname,
+  ogImage = '/images/animals/bruno.jpg',
+  jsonLd,
+  noindex = false,
+} = Astro.props;
+
+const t = getCopy(lang);
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
+const canonicalUrl = `${siteOrigin}${canonicalPath}`;
+const altPath = lang === 'hi' ? canonicalPath.replace(/^\/hi/, '') || '/' : `/hi${canonicalPath === '/' ? '' : canonicalPath}`;
+
+const orgSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'Apna Dost',
+  url: siteOrigin,
+  areaServed: ['India', 'Pune', 'Mumbai', 'Bengaluru', 'Delhi NCR', 'Hyderabad'],
+  knowsAbout: [
+    'Indian Pariah Dog (Indie) adoption',
+    'Stray cat and kitten adoption in India',
+    'Animal Birth Control (Dogs) Rules, 2023',
+    'Zero-fee community pet adoption and foster care',
+  ],
+  description: 'Non-profit Indian street dog and cat adoption discovery platform built for collaborating NGOs and community rescuers.',
+};
+
+const schemas = jsonLd ? (Array.isArray(jsonLd) ? [orgSchema, ...jsonLd] : [orgSchema, jsonLd]) : [orgSchema];
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    {canonicalPath === '/' || canonicalPath === '/hi' ? (
+      <>
+        <link rel="alternate" hreflang="en-IN" href={lang === 'en' ? canonicalUrl : `${siteOrigin}${altPath}`} />
+        <link rel="alternate" hreflang="hi-IN" href={lang === 'hi' ? canonicalUrl : `${siteOrigin}/hi`} />
+        <link rel="alternate" hreflang="x-default" href={`${siteOrigin}/`} />
+      </>
+    ) : null}
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImage.startsWith('http') ? ogImage : `${siteOrigin}${ogImage}`} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="alternate" type="application/rss+xml" title="Apna Dost Adoptable Animals RSS" href={`${siteOrigin}/feeds/adoptable.xml`} />
+    <link rel="alternate" type="application/json" title="Apna Dost Adoptable Animals JSON" href={`${siteOrigin}/feeds/adoptable.json`} />
+    <meta name="theme-color" content="#E8590C" />
+    <style is:global>
+      html,
+      body {
+        overflow-x: clip;
+      }
+    </style>
+
+    {schemas.map((schema) => (
+      <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    ))}
+
+    <script is:inline>
+      try {
+        const storedTheme = localStorage.getItem('apnadost_theme');
+        if (storedTheme === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container site-header-inner">
+        <a href={lang === 'hi' ? '/hi' : '/'} class="brand-mark" aria-label={`${t.brandName} home`}>
+          <span class="brand-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 4c1.5 0 2.5 1.3 2.5 2.8S12.5 9.5 11 9.5 8.5 8.3 8.5 6.8 9.5 4 11 4Z" />
+              <path d="M17.5 6.5c1.3 0 2.2 1.1 2.2 2.4s-.9 2.4-2.2 2.4-2.2-1.1-2.2-2.4.9-2.4 2.2-2.4Z" />
+              <path d="M5.5 8.5c1.2 0 2.1 1 2.1 2.2s-.9 2.2-2.1 2.2-2.1-1-2.1-2.2.9-2.2 2.1-2.2Z" />
+              <path d="M12 12.5c3.5 0 6 2.3 6 5.2 0 1.6-1.2 2.8-2.8 2.8-1 0-1.9-.5-3.2-.5s-2.2.5-3.2.5c-1.6 0-2.8-1.2-2.8-2.8 0-2.9 2.5-5.2 6-5.2Z" />
+            </svg>
+          </span>
+          <span>{t.brandName}</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a class="nav-link" href="/#discover" aria-current={canonicalPath === '/' ? 'page' : undefined}>Swipe</a>
+          <a class="nav-link" href="/adopt" aria-current={canonicalPath.startsWith('/adopt') ? 'page' : undefined}>Catalog</a>
+          <a class="nav-link" href="/events" aria-current={canonicalPath === '/events' ? 'page' : undefined}>Camps</a>
+          <a class="nav-link" href="/stories" aria-current={canonicalPath === '/stories' ? 'page' : undefined}>Stories</a>
+          <a class="nav-link" href="/blog" aria-current={canonicalPath.startsWith('/blog') ? 'page' : undefined}>Blog</a>
+          <a class="nav-link" href="/sos" aria-current={canonicalPath === '/sos' ? 'page' : undefined}>{t.navSos}</a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="btn btn-secondary btn-sm" href={lang === 'hi' ? '/' : '/hi'}>
+            {lang === 'hi' ? 'EN' : 'हिन्दी'}
+          </a>
+          <button type="button" class="btn btn-ghost btn-sm" id="theme-toggle" aria-label="Toggle dark mode">
+            Theme
+          </button>
+          <a class="btn btn-primary btn-sm" href="/post">{t.navPost}</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <div class="brand-mark" style="margin-bottom: 10px;">
+              <span>{t.brandName}</span>
+            </div>
+            <p style="font-size: 0.9375rem; color: var(--color-muted); max-width: 36ch;">{t.footerSummary}</p>
+          </div>
+
+          <div>
+            <div class="footer-title">City hubs</div>
+            <ul class="footer-list">
+              <li><a href="/adopt/dogs/pune">Adopt a dog in Pune</a></li>
+              <li><a href="/adopt/dogs/mumbai">Adopt a dog in Mumbai</a></li>
+              <li><a href="/adopt/cats/bengaluru">Adopt a cat in Bengaluru</a></li>
+              <li><a href="/adopt/cats/delhi-ncr">Adopt a cat in Delhi NCR</a></li>
+              <li><a href="/adopt/dogs/hyderabad">Adopt a dog in Hyderabad</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <div class="footer-title">Platform</div>
+            <ul class="footer-list">
+              <li><a href="/post">Post a stray in 60s</a></li>
+              <li><a href="/readiness">Cost &amp; readiness check</a></li>
+              <li><a href="/events">Weekend adoption camps</a></li>
+              <li><a href="/stories">Adopted glow-up stories</a></li>
+              <li><a href="/sos">SOS rescue &amp; volunteering</a></li>
+              <li><a href="/admin">Moderation queue</a></li>
+              <li><a href="/shortlist">Family shortlist viewer</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <div class="footer-title">Care &amp; transparency</div>
+            <ul class="footer-list">
+              <li><a href="/guides">Care &amp; legal guides</a></li>
+              <li><a href="/blog">Adoption blog (50 articles)</a></li>
+              <li><a href="/terms">Terms &amp; intermediary disclaimer</a></li>
+              <li><a href="/privacy">Privacy policy (DPDP 2023)</a></li>
+              <li><a href="/grievance">Rights, trademarks &amp; grievance</a></li>
+              <li><a href="/feeds/adoptable.json">Open adoptable JSON feed</a></li>
+              <li><a href="/feeds/adoptable.xml">Open adoptable RSS feed</a></li>
+              <li><a href="/.well-known/ai-catalog.json">AI agent catalog</a></li>
+              <li><a href="/llms.txt">AI crawler summary (llms.txt)</a></li>
+              <li><a href="/sitemap.xml">XML &amp; Image Sitemap</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-legal">
+          <span>Demo preview with sample listings. Open zero-fee community noticeboard; adopters and posters arrange vet care, vaccinations, and meetups directly.</span>
+          <span>Map data &copy; OpenStreetMap contributors via OpenFreeMap. Third-party marks belong to their respective owners.</span>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      document.getElementById('theme-toggle')?.addEventListener('click', () => {
+        const root = document.documentElement;
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        if (next === 'dark') {
+          root.dataset.theme = 'dark';
+        } else {
+          delete root.dataset.theme;
+        }
+        try {
+          localStorage.setItem('apnadost_theme', next);
+        } catch {}
+      });
+    </script>
+  </body>
+</html>

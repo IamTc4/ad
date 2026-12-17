@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ShortlistShareView from '../components/ShortlistShareView';
+---
+
+<BaseLayout
+  title="Family Shortlist Vote | Apna Dost"
+  description="Compare shortlisted stray dogs and cats side by side and vote together as a household before contacting the NGO."
+  noindex={true}
+>
+  <section class="section-band">
+    <div class="container">
+      <h1>Compare shortlisted buddies</h1>
+      <p class="hero-lead" style="margin: 10px 0 28px;">
+        Share this link in your family chat to vote on your shortlist.
+      </p>
+      <ShortlistShareView client:load />
+    </div>
+  </section>
+</BaseLayout>

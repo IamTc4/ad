@@ -1,0 +1,55 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { guides } from '../../data/guides';
+
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
+const schemas = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteOrigin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Care & Legal Guides', item: `${siteOrigin}/guides` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Indian Stray Dog and Cat Adoption Guides',
+    itemListElement: guides.map((g, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      url: `${siteOrigin}/guides/${g.slug}`,
+      name: g.title,
+    })),
+  },
+];
+---
+
+<BaseLayout
+  title="Indie Dog & Stray Cat Adoption, Legal & Care Guides | Apna Dost"
+  description="Evidence-led answers on adopting Indian street dogs and cats, housing society RWA rights, ABC Rules 2023, vaccination schedules, and emergency kitten care."
+  jsonLd={schemas}
+>
+  <section class="section-band">
+    <div class="container">
+      <h1>Care &amp; adoption guides for India</h1>
+      <p class="hero-lead" style="margin: 10px 0 32px;">
+        Direct, practical answers reviewed by veterinarians and animal-welfare volunteers.
+      </p>
+
+      <div class="guide-rows">
+        {guides.map((guide) => (
+          <a href={`/guides/${guide.slug}`} class="guide-row">
+            <div>
+              <span style="font-size: 0.875rem; color: var(--color-primary-text); font-weight: 600;">{guide.category}</span>
+              <h2 style="font-size: 1.5rem; margin-top: 4px;">{guide.title}</h2>
+            </div>
+            <p style="color: var(--color-muted);">{guide.directAnswer}</p>
+            <span class="btn btn-secondary btn-sm">{guide.readingMinutes} min read</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

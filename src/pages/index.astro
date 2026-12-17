@@ -1,0 +1,131 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SwipeHub from '../components/SwipeHub';
+import WhyAdoptIndieSection from '../components/WhyAdoptIndieSection.astro';
+import { cities, seedAnimals } from '../data/animals';
+import { guides } from '../data/guides';
+import { getCopy } from '../data/i18n';
+
+const t = getCopy('en');
+const heroDog = seedAnimals[0];
+const heroCat = seedAnimals[2];
+
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
+const webSiteSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Apna Dost',
+  url: siteOrigin,
+  potentialAction: {
+    '@type': 'SearchAction',
+    target: `${siteOrigin}/adopt?q={search_term_string}`,
+    'query-input': 'required name=search_term_string',
+  },
+};
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+---
+
+<BaseLayout
+  title="Apna Dost | Adopt Indian Stray Dogs and Cats for Free"
+  description="Browse community-posted Indian Pariah dogs and street cats near you with photos, video, and location—or post a stray in 60 seconds."
+  lang="en"
+  jsonLd={webSiteSchema}
+>
+  <section class="hero-stage">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <h1>{t.heroHeadline}</h1>
+        <p class="hero-lead">{t.heroLead}</p>
+        <div class="hero-actions">
+          <a href="/adopt" class="btn btn-primary">Browse E-Com Catalog</a>
+          <a href="#discover" class="btn btn-secondary">{t.ctaExplore}</a>
+          <a href="/post" class="btn btn-secondary">{t.ctaPost}</a>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <a href={`/animal/${heroDog.slug}`} class="hero-photo-frame" style="text-decoration: none;">
+          <img
+            src={heroDog.image}
+            alt={heroDog.imageAlt}
+            width={720}
+            height={900}
+            fetchpriority="high"
+          />
+          <div class="hero-photo-caption">
+            <span class="hero-photo-name">{heroDog.name}, {heroDog.ageLabel}</span>
+            <span class="hero-photo-meta">{heroDog.area}, {heroDog.city}</span>
+          </div>
+        </a>
+
+        <div class="hero-secondary-stack">
+          <a href={`/animal/${heroCat.slug}`} class="hero-photo-frame" style="text-decoration: none; aspect-ratio: 1 / 1;">
+            <img
+              src={heroCat.image}
+              alt={heroCat.imageAlt}
+              width={520}
+              height={520}
+              fetchpriority="high"
+            />
+            <div class="hero-photo-caption">
+              <span class="hero-photo-name">{heroCat.name}, {heroCat.ageLabel}</span>
+              <span class="hero-photo-meta">{heroCat.area}, {heroCat.city}</span>
+            </div>
+          </a>
+
+          <div class="hero-prompt-preview">
+            <span class="prompt-question">{heroDog.prompts[0].question}</span>
+            <p class="prompt-answer">{heroDog.prompts[0].answer}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <SwipeHub client:load initialAnimals={seedAnimals} lang="en" />
+
+  <WhyAdoptIndieSection />
+
+  <section class="section-band" aria-labelledby="city-hubs-heading">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="city-hubs-heading">Browse by city</h2>
+        <p class="section-lead">Every city page serves fast HTML profiles for search engines and AI answers, helping local adopters find nearby street dogs and cats.</p>
+      </div>
+
+      <div class="city-rail">
+        {cities.map((city) => (
+          <a href={`/adopt/dogs/${city.slug}`} class="city-tile">
+            <strong style="font-size: 1.125rem;">{city.name}</strong>
+            <span style="font-size: 0.875rem; color: var(--color-muted);">{city.state}</span>
+            <span style="font-size: 0.875rem; color: var(--color-primary-text); font-weight: 600; margin-top: 6px;">
+              Dogs &amp; cats
+            </span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section-band section-band-tinted" aria-labelledby="guides-heading">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="guides-heading">Practical guides for Indian homes</h2>
+        <p class="section-lead">Clear, vet- and law-reviewed answers on adopting Indies, society rules, and first-day care.</p>
+      </div>
+
+      <div class="guide-rows">
+        {guides.map((guide) => (
+          <a href={`/guides/${guide.slug}`} class="guide-row">
+            <div>
+              <h3>{guide.title}</h3>
+            </div>
+            <p style="color: var(--color-muted); font-size: 0.9375rem;">{guide.directAnswer.slice(0, 125)}…</p>
+            <span class="btn btn-secondary btn-sm">{guide.readingMinutes} min read</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

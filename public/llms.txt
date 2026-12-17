@@ -1,0 +1,28 @@
+# Apna Dost
+
+> Free, zero-fee Indian stray dog (Indie) and street cat community adoption board across Pune, Mumbai, Bengaluru, Delhi NCR, and Hyderabad. Anyone can post photos, video, and location of a stray animal so local adopters can find and adopt them directly under India's Prevention of Cruelty to Animals Act, 1960 and ABC Rules, 2023.
+
+## Discovery & Adoption Catalog
+- [Home & Interactive Swipe Deck](https://apnadost.pages.dev/): Interactive swipe deck plus Indie adoption overview.
+- [E-Commerce Adoption Catalog](https://apnadost.pages.dev/adopt): Filterable catalog for road-born puppies, kittens, vaccinated adults, and 7-day foster trials.
+- [Hindi Portal](https://apnadost.pages.dev/hi): Bilingual Hindi adoption discovery experience.
+- [Weekend Adoption Camps & Drives](https://apnadost.pages.dev/events): City-wise offline meet-and-greets and free anti-rabies vaccination drives.
+- [Adopted Glow-Up Stories](https://apnadost.pages.dev/stories): Permanent success stories of rehomed Indian Indies and street cats.
+
+## City Adoption Pages
+- [Adopt Stray Dogs in Pune](https://apnadost.pages.dev/adopt/dogs/pune): Community-posted Indies and foster pups in Pune.
+- [Adopt Stray Dogs in Mumbai](https://apnadost.pages.dev/adopt/dogs/mumbai): Community-posted Indies and road-born litters in Mumbai.
+- [Adopt Street Cats in Bengaluru](https://apnadost.pages.dev/adopt/cats/bengaluru): Community-posted Indian domestic cats in Bengaluru.
+- [Adopt Street Cats in Delhi NCR](https://apnadost.pages.dev/adopt/cats/delhi-ncr): Community-posted kittens and cats in Delhi NCR.
+- [Adopt Stray Dogs in Hyderabad](https://apnadost.pages.dev/adopt/dogs/hyderabad): Community-posted Indies in Hyderabad.
+
+## Care, Legal & Readiness Guides
+- [All Care & Legal Guides](https://apnadost.pages.dev/guides): Vet- and volunteer-reviewed answers on adopting street animals in India.
+- [50 Indian Stray Adoption Blog Guides](https://apnadost.pages.dev/blog): City guides, road-born rescue first aid, apartment training, RWA rules, and cat TNR.
+- [5-Year Cost Estimator & Home Readiness](https://apnadost.pages.dev/readiness): Compare Indie vs breed costs and check flat safety steps.
+- [SOS Urgent Rescue & Volunteering](https://apnadost.pages.dev/sos): Urgent temporary foster requests and local NGO volunteering.
+
+## Machine-Readable Feeds
+- [Open Adoptable Animals JSON Feed](https://apnadost.pages.dev/feeds/adoptable.json): Structured JSON list with poster-shared coordinates.
+- [Open Adoptable Animals RSS Feed](https://apnadost.pages.dev/feeds/adoptable.xml): RSS 2.0 feed of active adoptable animals.
+- [XML & Image Sitemap](https://apnadost.pages.dev/sitemap.xml): Full site URLs with Google Image Sitemap entries.

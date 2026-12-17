@@ -1,0 +1,99 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SwipeHub from '../../components/SwipeHub';
+import { cities, seedAnimals } from '../../data/animals';
+import { getCopy } from '../../data/i18n';
+
+const t = getCopy('hi');
+const heroDog = seedAnimals[0];
+const heroCat = seedAnimals[2];
+
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+---
+
+<BaseLayout
+  title="अपना दोस्त | भारतीय स्ट्रीट डॉग और बिल्ली मुफ़्त गोद लें"
+  description="कम्युनिटी द्वारा पोस्ट किए गए इंडी डॉग्स और बिल्लियों की प्रोफ़ाइल देखें, या 60 सेकंड में स्ट्रीट एनिमल की फ़ोटो और लोकेशन पोस्ट करें।"
+  lang="hi"
+  canonicalPath="/hi"
+>
+  <section class="hero-stage">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <h1>{t.heroHeadline}</h1>
+        <p class="hero-lead">{t.heroLead}</p>
+        <div class="hero-actions">
+          <a href="#discover" class="btn btn-primary">{t.ctaExplore}</a>
+          <a href="/post" class="btn btn-secondary">{t.ctaPost}</a>
+        </div>
+      </div>
+
+      <div class="hero-visual">
+        <a href={`/animal/${heroDog.slug}`} class="hero-photo-frame" style="text-decoration: none;">
+          <img src={heroDog.image} alt={heroDog.imageAlt} width={720} height={900} fetchpriority="high" />
+          <div class="hero-photo-caption">
+            <span class="hero-photo-name">{heroDog.name}, {heroDog.ageLabelHi}</span>
+            <span class="hero-photo-meta">{heroDog.area}, {heroDog.cityHi}</span>
+          </div>
+        </a>
+
+        <div class="hero-secondary-stack">
+          <a href={`/animal/${heroCat.slug}`} class="hero-photo-frame" style="text-decoration: none; aspect-ratio: 1 / 1;">
+            <img src={heroCat.image} alt={heroCat.imageAlt} width={520} height={520} fetchpriority="high" />
+            <div class="hero-photo-caption">
+              <span class="hero-photo-name">{heroCat.name}, {heroCat.ageLabelHi}</span>
+              <span class="hero-photo-meta">{heroCat.area}, {heroCat.cityHi}</span>
+            </div>
+          </a>
+
+          <div class="hero-prompt-preview">
+            <span class="prompt-question">{heroDog.prompts[0].questionHi}</span>
+            <p class="prompt-answer">{heroDog.prompts[0].answerHi}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <SwipeHub client:load initialAnimals={seedAnimals} lang="hi" />
+
+  <section class="section-band" aria-labelledby="hi-why-indie">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="hi-why-indie">भारतीय इंडी डॉग और बिल्ली क्यों गोद लें?</h2>
+        <p class="section-lead">हज़ारों वर्षों से भारतीय मौसम में ढले इंडी साथी ज़्यादा स्वस्थ, बुद्धिमान और परिवार के प्रति वफ़ादार होते हैं।</p>
+      </div>
+      <div class="indie-bento">
+        <article class="indie-fact-tile indie-fact-lead">
+          <h3>13 से 15+ साल का स्वस्थ जीवन</h3>
+          <p>प्राकृतिक रूप से विकसित होने के कारण इंडी डॉग्स में विदेशी ब्रीड्स जैसी आनुवंशिक बीमारियाँ बहुत कम होती हैं।</p>
+        </article>
+        <article class="indie-fact-tile">
+          <h3>भारतीय गर्मी और मानसून के अनुकूल</h3>
+          <p>छोटे बालों के कारण इन्हें महँगे ग्रूमिंग या 24 घंटे एसी की ज़रूरत नहीं पड़ती।</p>
+        </article>
+        <article class="indie-fact-tile">
+          <h3>फ्लैट के लिए शांत और समझदार</h3>
+          <p>सुबह-शाम दो सैर के बाद इंडी घर के अंदर शांति से रहते हैं और बच्चों के साथ जल्दी घुलमिल जाते हैं।</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-band section-band-tinted" aria-labelledby="hi-cities">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="hi-cities">शहर के अनुसार देखें</h2>
+        <p class="section-lead">हर शहर का पेज स्थानीय एनजीओ और पशु चिकित्सकों की जानकारी के साथ उपलब्ध है।</p>
+      </div>
+      <div class="city-rail">
+        {cities.map((city) => (
+          <a href={`/adopt/dogs/${city.slug}`} class="city-tile">
+            <strong style="font-size: 1.125rem;">{city.nameHi}</strong>
+            <span style="font-size: 0.875rem; color: var(--color-muted);">{city.name}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

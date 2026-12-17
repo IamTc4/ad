@@ -1,0 +1,66 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import VolunteerHelpForm from '../components/VolunteerHelpForm';
+import { seedAnimals } from '../data/animals';
+import { buildWhatsAppLink } from '../utils/clientTools';
+
+const urgentAnimals = seedAnimals.filter((a) => a.listingType === 'needs_rescue');
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
+---
+
+<BaseLayout
+  title="SOS Urgent Rescue & Foster Board | Apna Dost"
+  description="Temporary foster and urgent rescue alerts kept separate from the main adoption swipe deck for calm, fast volunteer triage."
+>
+  <section class="section-band">
+    <div class="container">
+      <h1>SOS &amp; urgent foster board</h1>
+      <p class="hero-lead" style="margin-top: 10px;">
+        Urgent foster and rescue alerts kept separate from the adoption deck.
+      </p>
+
+      <div class="animal-grid" style="margin-top: 28px;">
+        {urgentAnimals.map((animal) => (
+          <article class="grid-card">
+            <a href={`/animal/${animal.slug}`} class="grid-card-media">
+              <img src={animal.image} alt={animal.imageAlt} width={480} height={600} />
+            </a>
+            <div class="grid-card-body">
+              <div>
+                <h3><a href={`/animal/${animal.slug}`} style="text-decoration:none;">{animal.name}</a></h3>
+                <p class="grid-card-meta">{animal.area}, {animal.city} ({animal.ngoName})</p>
+              </div>
+              <p style="font-size: 0.9375rem; color: var(--color-muted);">{animal.story}</p>
+              <div class="grid-card-actions">
+                {animal.whatsappPhone ? (
+                  <a
+                    href={buildWhatsAppLink(animal.whatsappPhone, animal, `${siteOrigin}/animal/${animal.slug}`, 'I can help foster or rescue')}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn btn-primary btn-sm"
+                  >
+                    Offer foster on WhatsApp
+                  </a>
+                ) : (
+                  <a href="/terms" class="btn btn-primary btn-sm">
+                    Safety &amp; rescue info
+                  </a>
+                )}
+                <a href={`/animal/${animal.slug}`} class="btn btn-secondary btn-sm">Details</a>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div class="panel-block" style="margin-top: 40px;">
+        <h3>Why community dogs are listed separately</h3>
+        <p style="color: var(--color-muted);">
+          Under India&apos;s Prevention of Cruelty to Animals Act, 1960 and ABC Rules, 2023, sterilised and vaccinated community dogs belong in their home area. Never post territorial community dogs for relocation.
+        </p>
+      </div>
+
+      <VolunteerHelpForm client:load />
+    </div>
+  </section>
+</BaseLayout>
