@@ -1,12 +1,14 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import SwipeHub from '../../components/SwipeHub';
-import { cities, seedAnimals } from '../../data/animals';
+import { cities } from '../../data/animals';
 import { getCopy } from '../../data/i18n';
+import { listPublicAnimals } from '../../lib/server/db';
 
 const t = getCopy('hi');
-const heroDog = seedAnimals[0];
-const heroCat = seedAnimals[2];
+const allAnimals = await listPublicAnimals(Astro.locals.runtime?.env);
+const heroDog = allAnimals.find((a) => a.species === 'dog' && a.status !== 'adopted') ?? allAnimals[0];
+const heroCat = allAnimals.find((a) => a.species === 'cat' && a.status !== 'adopted') ?? allAnimals[1] ?? allAnimals[0];
 
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
 ---
@@ -55,7 +57,12 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-r
     </div>
   </section>
 
-  <SwipeHub client:load initialAnimals={seedAnimals} lang="hi" />
+  <SwipeHub
+    client:load
+    initialAnimals={allAnimals}
+    lang="hi"
+    turnstileSiteKey={Astro.locals.runtime?.env?.PUBLIC_TURNSTILE_SITE_KEY || ''}
+  />
 
   <section class="section-band" aria-labelledby="hi-why-indie">
     <div class="container">

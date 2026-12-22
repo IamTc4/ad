@@ -25,8 +25,10 @@ import {
   buildWhatsAppLink,
   computeMatchScore,
   generateStoryPosterDataUrl,
+  loadAdoptedRecords,
   type MatchQuizPrefs,
 } from '../utils/clientTools';
+import TurnstileBox from './TurnstileBox';
 
 const MapExplorer = lazy(() => import('./MapExplorer'));
 
@@ -35,6 +37,7 @@ interface SwipeHubProps {
   initialCity?: string;
   initialSpecies?: 'all' | 'dog' | 'cat';
   lang?: Locale;
+  turnstileSiteKey?: string;
 }
 
 export default function SwipeHub({
@@ -42,6 +45,7 @@ export default function SwipeHub({
   initialCity = 'all',
   initialSpecies = 'all',
   lang = 'en',
+  turnstileSiteKey = '',
 }: SwipeHubProps) {
   const t = getCopy(lang);
 
@@ -77,7 +81,10 @@ export default function SwipeHub({
   const [adopterNote, setAdopterNote] = useState('');
   const [pledgeOk, setPledgeOk] = useState(false);
   const [dpdpOk, setDpdpOk] = useState(false);
+  const [requestTurnstile, setRequestTurnstile] = useState('');
   const [requestSavedMsg, setRequestSavedMsg] = useState('');
+  const [requestErrorMsg, setRequestErrorMsg] = useState('');
+  const [submittingRequest, setSubmittingRequest] = useState(false);
 
   // Drag gesture state
   const [dragX, setDragX] = useState(0);
@@ -103,13 +110,15 @@ export default function SwipeHub({
         if (parsed.city) setAdopterCity(parsed.city);
         if (parsed.homeType) setHomeType(parsed.homeType);
       }
+      const adoptedIds = new Set(loadAdoptedRecords().map((r) => r.animalId));
       const localPosts = JSON.parse(localStorage.getItem('apnadost_custom_animals') || '[]');
-      if (Array.isArray(localPosts) && localPosts.length > 0) {
-        const approvedLocal = localPosts.filter((a: AnimalRecord) => a.status === 'approved');
-        if (approvedLocal.length > 0) {
-          setAnimals([...approvedLocal, ...initialAnimals]);
-        }
-      }
+      const approvedLocal = Array.isArray(localPosts)
+        ? localPosts.filter((a: AnimalRecord) => a.status === 'approved')
+        : [];
+      const merged = [...approvedLocal, ...initialAnimals].map((a) =>
+        adoptedIds.has(a.id) ? { ...a, status: 'adopted' as const } : a,
+      );
+      setAnimals(merged);
       const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
       if (conn?.saveData) setDataSaver(true);
     } catch {
@@ -170,6 +179,11 @@ export default function SwipeHub({
   function handleSwipeDecision(animal: AnimalRecord, action: 'skip' | 'save', promptHook?: string) {
     setDragX(0);
     setIsDragging(false);
+    try {
+      navigator.vibrate?.(action === 'save' ? 14 : 8);
+    } catch {
+      // Ignore on unsupported browsers
+    }
     setHistoryStack((prev) => [...prev, { id: animal.id, action }]);
     if (action === 'skip') {
       setSkippedIds((prev) => (prev.includes(animal.id) ? prev : [...prev, animal.id]));
@@ -192,9 +206,29 @@ export default function SwipeHub({
     }
   }
 
-  // Keyboard accessibility for the swipe deck
+  // Keyboard accessibility for the swipe deck & modal Escape handling
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        if (posterUrl) {
+          setPosterUrl(null);
+          return;
+        }
+        if (adoptTarget) {
+          setAdoptTarget(null);
+          setRequestSavedMsg('');
+          setRequestErrorMsg('');
+          return;
+        }
+        if (showQuiz) {
+          setShowQuiz(false);
+          return;
+        }
+        if (showFilters) {
+          setShowFilters(false);
+          return;
+        }
+      }
       if (viewMode !== 'swipe' || !activeAnimal || adoptTarget || showQuiz || showFilters || posterUrl) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
         return;
@@ -299,36 +333,74 @@ export default function SwipeHub({
     setPosterUrl(dataUrl);
   }
 
-  function submitAdoptionRequest(e: React.FormEvent) {
+  async function submitAdoptionRequest(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!adoptTarget || !pledgeOk || !dpdpOk) return;
+    setRequestErrorMsg('');
+    setRequestSavedMsg('');
 
-    try {
-      localStorage.setItem(
-        'apnadost_adopter_profile',
-        JSON.stringify({ name: adopterName, email: adopterEmail, city: adopterCity, homeType }),
-      );
-      const requests = JSON.parse(localStorage.getItem('apnadost_requests') || '[]');
-      requests.unshift({
-        id: `req-${Date.now()}`,
-        animalId: adoptTarget.animal.id,
-        animalName: adoptTarget.animal.name,
-        adopterName,
-        adopterEmail,
-        adopterCity,
-        homeType,
-        promptHook: adoptTarget.promptHook || '',
-        note: adopterNote,
-        createdAt: new Date().toISOString(),
-      });
-      localStorage.setItem('apnadost_requests', JSON.stringify(requests));
-    } catch {
-      // Ignore storage limits
+    if (turnstileSiteKey && !requestTurnstile) {
+      setRequestErrorMsg('Please complete the human verification check before submitting.');
+      return;
     }
 
-    setRequestSavedMsg(
-      'Saved in this browser. Visit the posted location safely or coordinate directly with the poster/local rescue listed on the page.',
-    );
+    setSubmittingRequest(true);
+    try {
+      const res = await fetch('/api/requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          animalId: adoptTarget.animal.id,
+          animalName: adoptTarget.animal.name,
+          adopterName: adopterName.trim(),
+          adopterEmail: adopterEmail.trim(),
+          adopterCity,
+          homeType,
+          promptHook: adoptTarget.promptHook || '',
+          note: adopterNote.trim(),
+          pledgeOk,
+          dpdpOk,
+          turnstileToken: requestTurnstile,
+        }),
+      });
+
+      if (!res.ok && res.status !== 503) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        setRequestErrorMsg(errData.error || 'Could not submit your request. Please check your details.');
+        return;
+      }
+
+      try {
+        localStorage.setItem(
+          'apnadost_adopter_profile',
+          JSON.stringify({ name: adopterName, email: adopterEmail, city: adopterCity, homeType }),
+        );
+        const requests = JSON.parse(localStorage.getItem('apnadost_requests') || '[]');
+        requests.unshift({
+          id: `req-${Date.now()}`,
+          animalId: adoptTarget.animal.id,
+          animalName: adoptTarget.animal.name,
+          adopterName,
+          adopterEmail,
+          adopterCity,
+          homeType,
+          promptHook: adoptTarget.promptHook || '',
+          note: adopterNote,
+          createdAt: new Date().toISOString(),
+        });
+        localStorage.setItem('apnadost_requests', JSON.stringify(requests));
+      } catch {
+        // Ignore storage limits
+      }
+
+      setRequestSavedMsg(
+        'Saved! Open the pet page to check the posted location or confirm & sign the ₹0 adoption checklist.',
+      );
+    } catch {
+      setRequestErrorMsg('Network unavailable. Check your connection and try again.');
+    } finally {
+      setSubmittingRequest(false);
+    }
   }
 
   function saveQuiz(prefs: MatchQuizPrefs) {
@@ -481,10 +553,10 @@ export default function SwipeHub({
                   <div className="swipe-guide-bar" aria-label="How swiping works">
                     <span className="swipe-guide-item swipe-guide-left">
                       <ArrowLeft size={15} aria-hidden="true" />
-                      <span>Swipe left or Skip to pass</span>
+                      <span>Swipe left: Skip</span>
                     </span>
                     <span className="swipe-guide-item swipe-guide-right">
-                      <span>Swipe right or Save to shortlist</span>
+                      <span>Swipe right: Save</span>
                       <ArrowRight size={15} aria-hidden="true" />
                     </span>
                   </div>
@@ -709,7 +781,7 @@ export default function SwipeHub({
                       onClick={handleUndo}
                     >
                       <RotateCcw size={16} aria-hidden="true" />
-                      <span>{t.btnUndo}</span>
+                      <span className="dock-btn-undo-label">{t.btnUndo}</span>
                     </button>
                     <button
                       type="button"
@@ -786,12 +858,11 @@ export default function SwipeHub({
                           </a>
                           <button
                             type="button"
-                            className="btn-ghost"
+                            className="shortlist-remove-btn"
                             aria-label={`Remove ${item.name} from shortlist`}
-                            style={{ border: 0, padding: '4px', borderRadius: '6px' }}
                             onClick={() => setSavedIds((prev) => prev.filter((id) => id !== item.id))}
                           >
-                            <X size={14} aria-hidden="true" />
+                            <X size={16} aria-hidden="true" />
                           </button>
                         </div>
                         <span style={{ fontSize: '0.8125rem', color: 'var(--color-muted)' }}>{item.city}</span>
@@ -873,7 +944,7 @@ export default function SwipeHub({
           <div style={{ display: 'grid', gap: '12px' }}>
             <p style={{ fontSize: '0.875rem', color: 'var(--color-muted)' }}>{t.approxLocationNotice}</p>
             <Suspense fallback={<div className="map-canvas" style={{ display: 'grid', placeItems: 'center' }}>Loading OpenFreeMap…</div>}>
-              <MapExplorer animals={filteredAnimals} center={mapCenter} zoom={cityFilter === 'all' ? 5 : 12} />
+              <MapExplorer animals={filteredAnimals} center={mapCenter} zoom={cityFilter === 'all' ? 5 : 12} height="clamp(300px, 52dvh, 460px)" />
             </Suspense>
           </div>
         )}
@@ -881,7 +952,15 @@ export default function SwipeHub({
 
       {/* FILTERS MODAL */}
       {showFilters && (
-        <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="filters-title">
+        <div
+          className="sheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="filters-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowFilters(false);
+          }}
+        >
           <div className="sheet-panel">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 id="filters-title">Filter buddies</h3>
@@ -938,7 +1017,19 @@ export default function SwipeHub({
 
       {/* ADOPTION REQUEST MODAL */}
       {adoptTarget && (
-        <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="adopt-modal-title">
+        <div
+          className="sheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="adopt-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setAdoptTarget(null);
+              setRequestSavedMsg('');
+              setRequestErrorMsg('');
+            }
+          }}
+        >
           <div className="sheet-panel">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 id="adopt-modal-title">Ask to adopt {adoptTarget.animal.name}</h3>
@@ -948,6 +1039,7 @@ export default function SwipeHub({
                 onClick={() => {
                   setAdoptTarget(null);
                   setRequestSavedMsg('');
+                  setRequestErrorMsg('');
                 }}
               >
                 <X size={16} aria-hidden="true" />
@@ -1030,6 +1122,14 @@ export default function SwipeHub({
                 </span>
               </label>
 
+              <TurnstileBox siteKey={turnstileSiteKey} onToken={setRequestTurnstile} />
+
+              {requestErrorMsg && (
+                <p role="alert" style={{ fontSize: '0.875rem', color: 'var(--color-urgent)', fontWeight: 600 }}>
+                  {requestErrorMsg}
+                </p>
+              )}
+
               {requestSavedMsg && (
                 <p role="status" style={{ fontSize: '0.875rem', color: 'var(--color-save)', fontWeight: 600 }}>
                   {requestSavedMsg}
@@ -1037,8 +1137,8 @@ export default function SwipeHub({
               )}
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                <button type="submit" className="btn btn-primary">
-                  Save profile &amp; prepare request
+                <button type="submit" className="btn btn-primary" disabled={submittingRequest}>
+                  {submittingRequest ? 'Saving...' : 'Save profile & prepare request'}
                 </button>
                 {adoptTarget.animal.whatsappPhone ? (
                   <a
@@ -1067,7 +1167,15 @@ export default function SwipeHub({
 
       {/* CANVAS STORY POSTER MODAL */}
       {posterUrl && (
-        <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="poster-modal-title">
+        <div
+          className="sheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="poster-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPosterUrl(null);
+          }}
+        >
           <div className="sheet-panel">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 id="poster-modal-title">{posterAnimalName}&apos;s WhatsApp &amp; IG Story Poster</h3>
@@ -1107,7 +1215,15 @@ function MatchQuizDialog({
   const [vibe, setVibe] = useState<MatchQuizPrefs['vibe']>(initial?.vibe ?? 'calm');
 
   return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
+    <div
+      className="sheet-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quiz-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="sheet-panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 id="quiz-title">30-second home match quiz</h3>

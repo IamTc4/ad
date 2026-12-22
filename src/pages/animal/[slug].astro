@@ -3,10 +3,12 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import AnimalDetailActions from '../../components/AnimalDetailActions';
 import AnimalMediaGallery from '../../components/AnimalMediaGallery';
 import MapExplorer from '../../components/MapExplorer';
-import { seedAnimals, type AnimalGalleryPhoto } from '../../data/animals';
+import { type AnimalGalleryPhoto } from '../../data/animals';
+import { getPublicAnimalBySlug, listPublicAnimals } from '../../lib/server/db';
 
 const { slug } = Astro.params;
-const animal = seedAnimals.find((a) => a.slug === slug);
+const runtimeEnv = Astro.locals.runtime?.env;
+const { animal, confirmation } = slug ? await getPublicAnimalBySlug(slug, runtimeEnv) : { animal: null, confirmation: null };
 
 if (!animal) {
   Astro.response.status = 404;
@@ -26,8 +28,9 @@ const photos: AnimalGalleryPhoto[] = animal
       ]
   : [];
 
+const allPublic = animal ? await listPublicAnimals(runtimeEnv) : [];
 const similarAnimals = animal
-  ? seedAnimals.filter((a) => a.id !== animal.id && a.listingType === 'adoption_ready' && a.status !== 'adopted').slice(0, 3)
+  ? allPublic.filter((a) => a.id !== animal.id && a.listingType === 'adoption_ready' && a.status !== 'adopted').slice(0, 3)
   : [];
 
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
@@ -38,7 +41,7 @@ const animalSchemas = animal
         '@type': 'WebPage',
         name: `Adopt ${animal.name} in ${animal.area}, ${animal.city}`,
         url: `${siteOrigin}/animal/${animal.slug}`,
-        primaryImageOfPage: `${siteOrigin}${photos[0].url}`,
+        primaryImageOfPage: photos[0].url.startsWith('http') ? photos[0].url : `${siteOrigin}${photos[0].url}`,
         image: photos.map((p) => ({
           '@type': 'ImageObject',
           contentUrl: p.url.startsWith('http') ? p.url : `${siteOrigin}${p.url}`,
@@ -75,7 +78,7 @@ const animalSchemas = animal
               '@type': 'VideoObject',
               name: `${animal.name} adoption clip in ${animal.area}, ${animal.city}`,
               description: animal.story,
-              thumbnailUrl: `${siteOrigin}${photos[0].url}`,
+              thumbnailUrl: photos[0].url.startsWith('http') ? photos[0].url : `${siteOrigin}${photos[0].url}`,
               contentUrl: animal.videoUrl,
               uploadDate: animal.createdAt,
             },
@@ -149,7 +152,12 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-r
             <div class="vital-item" data-ok={animal.goodWithKids}>Kid-friendly: {animal.goodWithKids ? 'Yes' : 'Calm adult home'}</div>
           </div>
 
-          <AnimalDetailActions client:load animal={animal} />
+          <AnimalDetailActions
+            client:load
+            animal={animal}
+            initialConfirmation={confirmation}
+            turnstileSiteKey={runtimeEnv?.PUBLIC_TURNSTILE_SITE_KEY || ''}
+          />
         </div>
       </section>
 

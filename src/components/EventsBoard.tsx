@@ -32,10 +32,12 @@ export default function EventsBoard() {
     ].join('\r\n');
 
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = `${evt.id}.ics`;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (

@@ -1,14 +1,43 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "apna-dost-adopt",
-  "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_date": "2026-12-21",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "main": "./dist/_worker.js/index.js",
   "assets": {
     "binding": "ASSETS",
     "directory": "./dist"
   },
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "logs": {
+      "enabled": true
+    },
+    "traces": {
+      "enabled": true
+    }
+  },
+  // Before deploying to your client's Cloudflare account:
+  // 1. Run: npx wrangler d1 create apna-dost-db  -> replace database_id below
+  // 2. Run: npx wrangler kv namespace create SESSION -> add kv_namespaces if needed
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "apna-dost-db",
+      "database_id": "ae01383f-0102-4c3d-894d-a9219f977076"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SESSION",
+      "id": "ec85c9e88b1140d69bc406dca37a1cfe"
+    }
+  ],
+  "vars": {
+    "AUTO_PUBLISH": "false",
+    "GRIEVANCE_EMAIL": "",
+    "PUBLIC_TURNSTILE_SITE_KEY": ""
   }
 }

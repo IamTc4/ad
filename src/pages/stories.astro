@@ -1,9 +1,15 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { seedAnimals } from '../data/animals';
+import AdoptedStoriesFeed from '../components/AdoptedStoriesFeed';
+import { listAdoptedConfirmations, listPublicAnimals } from '../lib/server/db';
 
-const adoptedStories = seedAnimals.filter((a) => a.status === 'adopted');
-const waitingNow = seedAnimals.filter((a) => a.listingType === 'adoption_ready' && a.status !== 'adopted').slice(0, 3);
+const runtimeEnv = Astro.locals.runtime?.env;
+const [allAnimals, serverConfirmations] = await Promise.all([
+  listPublicAnimals(runtimeEnv),
+  listAdoptedConfirmations(runtimeEnv),
+]);
+const adoptedStories = allAnimals.filter((a) => a.status === 'adopted');
+const waitingNow = allAnimals.filter((a) => a.listingType === 'adoption_ready' && a.status !== 'adopted').slice(0, 3);
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
 
 const schemas = [
@@ -40,6 +46,8 @@ const schemas = [
       <p class="hero-lead" style="margin: 10px 0 28px;">
         Adopted profiles stay online to celebrate homes and help waiting buddies get found.
       </p>
+
+      <AdoptedStoriesFeed client:load serverRecords={serverConfirmations} />
 
       <div class="animal-grid">
         {adoptedStories.map((animal) => (

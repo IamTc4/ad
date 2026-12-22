@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { seedAnimals } from '../../data/animals';
+import { listPublicAnimals } from '../../lib/server/db';
 
 function escapeXml(value: string): string {
   return value
@@ -10,9 +10,10 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
-export const GET: APIRoute = ({ site }) => {
+export const GET: APIRoute = async ({ locals, site }) => {
   const origin = site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
-  const active = seedAnimals.filter((a) => a.listingType === 'adoption_ready' && a.status !== 'adopted');
+  const allAnimals = await listPublicAnimals(locals.runtime?.env);
+  const active = allAnimals.filter((a) => a.listingType === 'adoption_ready' && a.status !== 'adopted');
 
   const items = active
     .map((a) => {

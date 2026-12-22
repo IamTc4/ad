@@ -73,6 +73,7 @@
   --container: 1360px;
   --gutter: clamp(16px, 4vw, 48px);
   --nav-height: 64px;
+  --mobile-tabbar-height: 64px;
   --radius-sm: 10px;
   --radius-md: 16px;
   --radius-prompt: 20px;

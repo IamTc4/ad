@@ -33,14 +33,14 @@ export default function MapExplorer({ animals, center, zoom = 11, height = '460p
       const el = document.createElement('button');
       el.type = 'button';
       el.setAttribute('aria-label', `${animal.name} in ${animal.area}, ${animal.city}`);
-      el.style.width = '36px';
-      el.style.height = '36px';
+      el.style.width = '44px';
+      el.style.height = '44px';
       el.style.borderRadius = '999px';
-      el.style.border = '2px solid #FFFFFF';
+      el.style.border = '2.5px solid #FFFFFF';
       el.style.background = animal.listingType === 'needs_rescue' ? '#C92A2A' : '#E8590C';
       el.style.color = '#FFFFFF';
       el.style.fontWeight = '700';
-      el.style.fontSize = '13px';
+      el.style.fontSize = '15px';
       el.style.cursor = 'pointer';
       el.style.boxShadow = '0 4px 12px rgba(0,0,0,0.22)';
       el.textContent = animal.name.slice(0, 1).toUpperCase();

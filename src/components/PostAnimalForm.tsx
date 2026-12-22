@@ -1,9 +1,24 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Camera, CheckCircle2, Film, MapPin, ShieldAlert, Star, Trash2 } from 'lucide-react';
 import { cities, seedAnimals, type AnimalGalleryPhoto, type AnimalRecord, type ListingType, type Species } from '../data/animals';
 import { compressImageClientSide, type CompressedMediaResult } from '../utils/clientTools';
+import TurnstileBox from './TurnstileBox';
 
-const BLOCKED_PRICE_WORDS = ['price', 'sale', 'sell', 'rs.', 'inr', '₹', 'kci', 'stud', 'purebred for sale', 'rate'];
+const BLOCKED_PRICE_WORDS = [
+  'price',
+  'sale',
+  'sell',
+  'rs.',
+  'inr',
+  '₹',
+  'kci',
+  'stud',
+  'purebred for sale',
+  'rate',
+  'booking fee',
+  'advance payment',
+  'upi',
+];
 
 const PROMPT_TEMPLATES = [
   { id: 'ideal_sunday', q: 'My ideal Sunday is', qHi: 'मेरा पसंदीदा रविवार' },
@@ -17,9 +32,10 @@ interface DraftPhotoItem extends CompressedMediaResult {
   caption: string;
 }
 
-export default function PostAnimalForm() {
+export default function PostAnimalForm({ turnstileSiteKey = '' }: { turnstileSiteKey?: string }) {
   const [photos, setPhotos] = useState<DraftPhotoItem[]>([]);
   const [compressing, setCompressing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [videoClipPreview, setVideoClipPreview] = useState<string>('');
   const [videoClipMeta, setVideoClipMeta] = useState<string>('');
   const [species, setSpecies] = useState<Species>('dog');
@@ -42,8 +58,15 @@ export default function PostAnimalForm() {
   const [story, setStory] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [dpdpConsent, setDpdpConsent] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [submittedAnimal, setSubmittedAnimal] = useState<AnimalRecord | null>(null);
+  const [submittedResult, setSubmittedResult] = useState<{ animal: AnimalRecord; localFallback: boolean } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (videoClipPreview) URL.revokeObjectURL(videoClipPreview);
+    };
+  }, [videoClipPreview]);
 
   const selectedCity = useMemo(() => cities.find((c) => c.slug === citySlug) ?? cities[0], [citySlug]);
 
@@ -95,10 +118,11 @@ export default function PostAnimalForm() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 15 * 1024 * 1024) {
-      setErrorMsg('Video clip must be under 15 MB (15 seconds max) for free storage.');
+      setErrorMsg('Video clip must be under 15 MB (15 seconds max).');
       return;
     }
     setErrorMsg('');
+    if (videoClipPreview) URL.revokeObjectURL(videoClipPreview);
     const objectUrl = URL.createObjectURL(file);
     setVideoClipPreview(objectUrl);
     setVideoClipMeta(`${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)`);
@@ -141,23 +165,7 @@ export default function PostAnimalForm() {
     );
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setErrorMsg('');
-
-    const combinedText = `${name} ${story} ${promptAnswer}`.toLowerCase();
-    const hitWord = BLOCKED_PRICE_WORDS.find((w) => combinedText.includes(w));
-    if (hitWord) {
-      setErrorMsg(`Blocked term "${hitWord}" detected. Apna Dost allows zero-fee adoption and rescue posts only, never animal sales.`);
-      return;
-    }
-
-    if (!dpdpConsent) {
-      setErrorMsg('Please confirm the DPDP consent box before submitting.');
-      return;
-    }
-
-    const chosenPrompt = PROMPT_TEMPLATES.find((p) => p.id === promptId) ?? PROMPT_TEMPLATES[0];
+  function saveLocalFallback(chosenPrompt: (typeof PROMPT_TEMPLATES)[number]): AnimalRecord {
     const cleanName = name.trim() || `Friend ${Math.floor(100 + Math.random() * 899)}`;
     const slugBase = `${cleanName}-${area || selectedCity.name}-${selectedCity.slug}`
       .toLowerCase()
@@ -243,39 +251,132 @@ export default function PostAnimalForm() {
     } catch {
       // Ignore storage quota errors
     }
-
-    setSubmittedAnimal(record);
+    return record;
   }
 
-  if (submittedAnimal) {
+  async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErrorMsg('');
+
+    const combinedText = `${name} ${area} ${story} ${promptAnswer}`.toLowerCase();
+    const hitWord = BLOCKED_PRICE_WORDS.find((w) => combinedText.includes(w));
+    if (hitWord) {
+      setErrorMsg(`Blocked term "${hitWord}" detected. Apna Dost allows zero-fee adoption and rescue posts only, never animal sales.`);
+      return;
+    }
+
+    if (!dpdpConsent) {
+      setErrorMsg('Please confirm the DPDP consent box before submitting.');
+      return;
+    }
+
+    if (turnstileSiteKey && !turnstileToken) {
+      setErrorMsg('Please complete the human verification check before submitting.');
+      return;
+    }
+
+    const chosenPrompt = PROMPT_TEMPLATES.find((p) => p.id === promptId) ?? PROMPT_TEMPLATES[0];
+    setSubmitting(true);
+
+    try {
+      const response = await fetch('/api/animals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim(),
+          species,
+          listingType,
+          sex,
+          ageMonths,
+          citySlug,
+          area: area.trim(),
+          latPublic: latExact,
+          lngPublic: lngExact,
+          vaccinated,
+          sterilised,
+          goodWithKids,
+          fosterTrialOk,
+          roadBorn,
+          story: story.trim(),
+          promptQuestion: chosenPrompt.q,
+          promptAnswer: promptAnswer.trim(),
+          videoUrl: videoUrl.trim() || undefined,
+          dpdpConsent,
+          turnstileToken,
+          photos: photos.map((p) => ({
+            dataUrl: p.dataUrl,
+            caption: p.caption.trim(),
+            width: p.width,
+            height: p.height,
+          })),
+        }),
+      });
+
+      if (response.status === 503) {
+        const localRecord = saveLocalFallback(chosenPrompt);
+        setSubmittedResult({ animal: localRecord, localFallback: true });
+        return;
+      }
+
+      const data = (await response.json()) as { error?: string; animal?: AnimalRecord };
+      if (!response.ok || !data.animal) {
+        setErrorMsg(data.error || 'Could not submit listing. Please try again.');
+        return;
+      }
+
+      setSubmittedResult({ animal: data.animal, localFallback: false });
+    } catch {
+      const localRecord = saveLocalFallback(chosenPrompt);
+      setSubmittedResult({ animal: localRecord, localFallback: true });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (submittedResult) {
+    const { animal: saved, localFallback } = submittedResult;
+    const isLive = !localFallback && saved.status === 'approved';
     return (
       <div className="panel-block" role="status">
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--color-save)' }}>
           <CheckCircle2 size={24} aria-hidden="true" />
-          <h3>Submitted to community queue</h3>
+          <h3>
+            {isLive
+              ? 'Listing published live!'
+              : localFallback
+                ? 'Saved locally (demo mode — D1 database not bound)'
+                : 'Submitted to moderation queue'}
+          </h3>
         </div>
         <p style={{ color: 'var(--color-muted)' }}>
-          {submittedAnimal.name} ({submittedAnimal.gallery?.length || 1} photo(s)) has been saved locally with photo EXIF metadata stripped and pinned at{' '}
+          {saved.name} ({saved.gallery?.length || 1} photo(s)) was saved with EXIF metadata stripped and pinned at{' '}
           <span className="tabular">
-            {submittedAnimal.latPublic}, {submittedAnimal.lngPublic}
+            {saved.latPublic}, {saved.lngPublic}
           </span>
           .
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-          <a href="/admin" className="btn btn-primary">
-            Open Moderation Queue
-          </a>
+          {isLive ? (
+            <a href={`/animal/${saved.slug}`} className="btn btn-primary">
+              Open {saved.name}&apos;s live page &amp; share
+            </a>
+          ) : (
+            <a href="/admin" className="btn btn-primary">
+              Open Moderation Queue
+            </a>
+          )}
           <button
             type="button"
             className="btn btn-secondary"
             onClick={() => {
-              setSubmittedAnimal(null);
+              setSubmittedResult(null);
               setPhotos([]);
               setVideoClipPreview('');
               setVideoClipMeta('');
               setName('');
               setStory('');
               setPromptAnswer('');
+              setTurnstileToken('');
             }}
           >
             Post another animal
@@ -290,7 +391,7 @@ export default function PostAnimalForm() {
       <div>
         <h2>Post photos &amp; short video</h2>
         <p style={{ color: 'var(--color-muted)', marginTop: '4px' }}>
-          Upload 1 to 5 photos (auto-compressed WebP, EXIF GPS stripped) plus a short clip or YouTube Shorts/Reel link for better Google Images visibility.
+          Upload 1 to 5 photos (auto-compressed WebP, EXIF stripped) plus a YouTube Shorts / Instagram Reel link for video playback.
         </p>
       </div>
 
@@ -321,7 +422,7 @@ export default function PostAnimalForm() {
                 <input
                   type="text"
                   className="input"
-                  style={{ minHeight: '36px', fontSize: '0.8125rem', padding: '4px 8px' }}
+                  style={{ minHeight: '44px', fontSize: '0.875rem', padding: '6px 10px' }}
                   placeholder="Optional caption for Google Images"
                   value={photo.caption}
                   onChange={(e) => updatePhotoCaption(photo.id, e.target.value)}
@@ -348,10 +449,24 @@ export default function PostAnimalForm() {
         )}
       </div>
 
-      {/* Video Upload Preview + Zero-Storage Video URL */}
+      {/* Zero-Storage Video URL + Optional Local Preview */}
+      <div className="field">
+        <label htmlFor="post-video" className="field-label">
+          YouTube Shorts / Instagram Reel URL (recommended — ₹0 video storage &amp; saved on live page)
+        </label>
+        <input
+          id="post-video"
+          type="url"
+          className="input"
+          value={videoUrl}
+          onChange={(e) => setVideoUrl(e.target.value)}
+          placeholder="https://youtube.com/shorts/..."
+        />
+      </div>
+
       <div className="field">
         <label htmlFor="post-video-file" className="field-label">
-          Short video clip (up to 15s, max 15 MB)
+          Optional local clip preview (up to 15s — preview only unless linked above)
         </label>
         <input id="post-video-file" type="file" accept="video/mp4,video/webm,video/quicktime" className="input" onChange={handleVideoFileChange} />
         {videoClipPreview && (
@@ -365,24 +480,10 @@ export default function PostAnimalForm() {
               style={{ maxHeight: '240px', borderRadius: '12px' }}
             />
             <span style={{ fontSize: '0.8125rem', color: 'var(--color-muted)' }}>
-              <Film size={14} aria-hidden="true" style={{ display: 'inline', verticalAlign: 'text-bottom' }} /> {videoClipMeta} (local preview; connects to R2/ImageKit in production)
+              <Film size={14} aria-hidden="true" style={{ display: 'inline', verticalAlign: 'text-bottom' }} /> {videoClipMeta} — upload to unlisted YouTube Shorts and paste the URL above so other adopters can play it.
             </span>
           </div>
         )}
-      </div>
-
-      <div className="field">
-        <label htmlFor="post-video" className="field-label">
-          Or paste YouTube Shorts / Instagram Reel URL (₹0 video storage)
-        </label>
-        <input
-          id="post-video"
-          type="url"
-          className="input"
-          value={videoUrl}
-          onChange={(e) => setVideoUrl(e.target.value)}
-          placeholder="https://youtube.com/shorts/..."
-        />
       </div>
 
       {/* Step 2: Species & Listing Type */}
@@ -469,8 +570,8 @@ export default function PostAnimalForm() {
       </div>
 
       <div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={detectLocation}>
-          <MapPin size={16} aria-hidden="true" />
+        <button type="button" className="btn btn-secondary btn-sm" style={{ whiteSpace: 'normal', textAlign: 'left', height: 'auto', paddingBlock: '8px' }} onClick={detectLocation}>
+          <MapPin size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
           <span>Use current GPS pin (so adopters can find this spot)</span>
         </button>
         {geoStatus && <p style={{ fontSize: '0.875rem', color: 'var(--color-muted)', marginTop: '6px' }}>{geoStatus}</p>}
@@ -510,6 +611,7 @@ export default function PostAnimalForm() {
           <input
             id="post-age"
             type="number"
+            inputMode="numeric"
             min={1}
             max={240}
             className="input"
@@ -586,6 +688,8 @@ export default function PostAnimalForm() {
         </span>
       </label>
 
+      <TurnstileBox siteKey={turnstileSiteKey} onToken={setTurnstileToken} />
+
       {errorMsg && (
         <div role="alert" style={{ display: 'flex', gap: '8px', alignItems: 'center', color: 'var(--color-urgent)', fontWeight: 600 }}>
           <ShieldAlert size={18} aria-hidden="true" />
@@ -593,9 +697,9 @@ export default function PostAnimalForm() {
         </div>
       )}
 
-      <button type="submit" className="btn btn-primary">
+      <button type="submit" className="btn btn-primary" disabled={submitting || compressing}>
         <Camera size={18} aria-hidden="true" />
-        <span>Submit community listing</span>
+        <span>{submitting ? 'Submitting listing...' : 'Submit community listing'}</span>
       </button>
     </form>
   );

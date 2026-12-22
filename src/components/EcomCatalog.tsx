@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { cities, seedAnimals, type AnimalRecord } from '../data/animals';
-import { buildWhatsAppLink } from '../utils/clientTools';
+import { buildWhatsAppLink, loadAdoptedRecords } from '../utils/clientTools';
 
 interface EcomCatalogProps {
   initialAnimals?: AnimalRecord[];
@@ -40,15 +40,30 @@ export default function EcomCatalog({ initialAnimals = seedAnimals }: EcomCatalo
     try {
       const saved = JSON.parse(localStorage.getItem('apnadost_saved') || '[]');
       if (Array.isArray(saved)) setSavedIds(saved);
+      const adoptedIds = new Set(loadAdoptedRecords().map((r) => r.animalId));
       const localPosts = JSON.parse(localStorage.getItem('apnadost_custom_animals') || '[]');
-      if (Array.isArray(localPosts) && localPosts.length > 0) {
-        const approvedLocal = localPosts.filter((a: AnimalRecord) => a.status === 'approved');
-        if (approvedLocal.length > 0) setAnimals([...approvedLocal, ...initialAnimals]);
-      }
+      const approvedLocal = Array.isArray(localPosts)
+        ? localPosts.filter((a: AnimalRecord) => a.status === 'approved')
+        : [];
+      const merged = [...approvedLocal, ...initialAnimals].map((a) =>
+        adoptedIds.has(a.id) ? { ...a, status: 'adopted' as const } : a,
+      );
+      setAnimals(merged);
     } catch {
       // Ignore storage errors
     }
   }, [initialAnimals]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        if (quickView) setQuickView(null);
+        else if (mobileFiltersOpen) setMobileFiltersOpen(false);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [quickView, mobileFiltersOpen]);
 
   function toggleSave(id: string) {
     setSavedIds((prev) => {
@@ -402,7 +417,15 @@ export default function EcomCatalog({ initialAnimals = seedAnimals }: EcomCatalo
 
       {/* MOBILE FILTER DRAWER */}
       {mobileFiltersOpen && (
-        <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="ecom-mobile-filter-title">
+        <div
+          className="sheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ecom-mobile-filter-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileFiltersOpen(false);
+          }}
+        >
           <div className="sheet-panel">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 id="ecom-mobile-filter-title">Filter buddies</h3>
@@ -421,7 +444,15 @@ export default function EcomCatalog({ initialAnimals = seedAnimals }: EcomCatalo
 
       {/* QUICK VIEW MODAL */}
       {quickView && (
-        <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="quick-view-title">
+        <div
+          className="sheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-view-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQuickView(null);
+          }}
+        >
           <div className="sheet-panel">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 id="quick-view-title">

@@ -50,7 +50,7 @@ const schemas = jsonLd ? (Array.isArray(jsonLd) ? [orgSchema, ...jsonLd] : [orgS
 <html lang={lang}>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
@@ -115,13 +115,16 @@ const schemas = jsonLd ? (Array.isArray(jsonLd) ? [orgSchema, ...jsonLd] : [orgS
         </nav>
 
         <div class="header-actions">
-          <a class="btn btn-secondary btn-sm" href={lang === 'hi' ? '/' : '/hi'}>
+          <a class="btn btn-secondary btn-sm" href={lang === 'hi' ? '/' : '/hi'} aria-label={lang === 'hi' ? 'Switch to English' : 'हिन्दी में देखें'}>
             {lang === 'hi' ? 'EN' : 'हिन्दी'}
           </a>
-          <button type="button" class="btn btn-ghost btn-sm" id="theme-toggle" aria-label="Toggle dark mode">
-            Theme
+          <button type="button" class="btn btn-ghost btn-sm" id="theme-toggle" aria-label="Toggle dark mode" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <span class="theme-toggle-label">Theme</span>
           </button>
-          <a class="btn btn-primary btn-sm" href="/post">{t.navPost}</a>
+          <a class="btn btn-primary btn-sm header-post-cta" href="/post">{t.navPost}</a>
         </div>
       </div>
     </header>
@@ -188,19 +191,108 @@ const schemas = jsonLd ? (Array.isArray(jsonLd) ? [orgSchema, ...jsonLd] : [orgS
       </div>
     </footer>
 
+    <nav class="mobile-tabbar" aria-label="Mobile quick navigation">
+      <a class="mobile-tab-item" href={lang === 'hi' ? '/hi#discover' : '/#discover'} aria-current={canonicalPath === '/' || canonicalPath === '/hi' ? 'page' : undefined}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+        </svg>
+        <span>{t.modeSwipe}</span>
+      </a>
+      <a class="mobile-tab-item" href="/adopt" aria-current={canonicalPath.startsWith('/adopt') ? 'page' : undefined}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="7" height="7" x="3" y="3" rx="1" />
+          <rect width="7" height="7" x="14" y="3" rx="1" />
+          <rect width="7" height="7" x="14" y="14" rx="1" />
+          <rect width="7" height="7" x="3" y="14" rx="1" />
+        </svg>
+        <span>{lang === 'hi' ? 'कैटलॉग' : 'Catalog'}</span>
+      </a>
+      <a class="mobile-tab-item mobile-tab-post" href="/post" aria-current={canonicalPath === '/post' ? 'page' : undefined}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 5v14" />
+          <path d="M5 12h14" />
+        </svg>
+        <span>{lang === 'hi' ? 'पोस्ट' : 'Post'}</span>
+      </a>
+      <a class="mobile-tab-item" href="/sos" aria-current={canonicalPath === '/sos' ? 'page' : undefined}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+        </svg>
+        <span>SOS</span>
+      </a>
+      <button type="button" class="mobile-tab-item" id="mobile-more-btn" aria-expanded="false" aria-controls="mobile-more-sheet">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" x2="20" y1="12" y2="12" />
+          <line x1="4" x2="20" y1="6" y2="6" />
+          <line x1="4" x2="20" y1="18" y2="18" />
+        </svg>
+        <span>{lang === 'hi' ? 'मेनू' : 'More'}</span>
+      </button>
+    </nav>
+
+    <div id="mobile-more-sheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" hidden>
+      <div class="sheet-panel">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <h3 id="mobile-more-title">{t.brandName}</h3>
+          <button type="button" class="btn btn-secondary btn-sm" id="mobile-more-close">
+            <span>Close</span>
+          </button>
+        </div>
+        <div class="mobile-more-grid">
+          <a class="mobile-more-link" href="/events">Weekend Camps</a>
+          <a class="mobile-more-link" href="/stories">Adopted Stories</a>
+          <a class="mobile-more-link" href="/shortlist">Family Shortlist</a>
+          <a class="mobile-more-link" href="/readiness">Cost &amp; Readiness</a>
+          <a class="mobile-more-link" href="/guides">Care &amp; Legal Guides</a>
+          <a class="mobile-more-link" href="/blog">Adoption Blog (50)</a>
+          <a class="mobile-more-link" href="/admin">Moderation Queue</a>
+          <a class="mobile-more-link" href="/grievance">Grievance &amp; Terms</a>
+        </div>
+      </div>
+    </div>
+
     <script is:inline>
-      document.getElementById('theme-toggle')?.addEventListener('click', () => {
-        const root = document.documentElement;
-        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-        if (next === 'dark') {
-          root.dataset.theme = 'dark';
-        } else {
-          delete root.dataset.theme;
-        }
-        try {
-          localStorage.setItem('apnadost_theme', next);
-        } catch {}
-      });
+      (() => {
+        const themeBtn = document.getElementById('theme-toggle');
+        const syncThemeBtn = () => {
+          if (!themeBtn) return;
+          const isDark = document.documentElement.dataset.theme === 'dark';
+          themeBtn.setAttribute('aria-pressed', String(isDark));
+          const label = themeBtn.querySelector('.theme-toggle-label');
+          if (label) label.textContent = isDark ? 'Light' : 'Dark';
+        };
+        syncThemeBtn();
+        themeBtn?.addEventListener('click', () => {
+          const root = document.documentElement;
+          const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+          if (next === 'dark') {
+            root.dataset.theme = 'dark';
+          } else {
+            delete root.dataset.theme;
+          }
+          try {
+            localStorage.setItem('apnadost_theme', next);
+          } catch {}
+          syncThemeBtn();
+        });
+
+        const moreBtn = document.getElementById('mobile-more-btn');
+        const moreSheet = document.getElementById('mobile-more-sheet');
+        const moreClose = document.getElementById('mobile-more-close');
+        const setMoreOpen = (open) => {
+          if (!moreSheet || !moreBtn) return;
+          moreSheet.hidden = !open;
+          moreBtn.setAttribute('aria-expanded', String(open));
+        };
+        moreBtn?.addEventListener('click', () => setMoreOpen(moreSheet?.hidden ?? true));
+        moreClose?.addEventListener('click', () => setMoreOpen(false));
+        moreSheet?.addEventListener('click', (e) => {
+          if (e.target === moreSheet) setMoreOpen(false);
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && moreSheet && !moreSheet.hidden) setMoreOpen(false);
+        });
+      })();
     </script>
   </body>
 </html>

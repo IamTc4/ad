@@ -257,6 +257,78 @@ function wrapText(
   }
 }
 
+export interface AdoptedConfirmationRecord {
+  animalId: string;
+  animalSlug: string;
+  animalName: string;
+  species: 'dog' | 'cat';
+  area: string;
+  city: string;
+  image: string;
+  imageAlt: string;
+  adopterName: string;
+  adopterCity: string;
+  signatureText: string;
+  experienceNote: string;
+  signedAt: string;
+}
+
+export const PRE_ADOPTION_CHECKLIST = [
+  {
+    id: 'zero_fee',
+    title: '₹0 Zero-Fee & Zero-Resale Pledge',
+    detail:
+      'I confirm ₹0 adoption fee was paid (never pay advance UPI or shipping fees). I will never sell, breed, or abandon this animal.',
+  },
+  {
+    id: 'vet_vaccine',
+    title: '48-Hour Vet Check & Mandatory Vaccinations',
+    detail:
+      'I will visit a licensed veterinarian within 48 hours and complete core vaccinations (Anti-Rabies + DHPPiL for dogs, or FVRCP + Anti-Rabies for cats), deworming, and tick/flea treatment.',
+  },
+  {
+    id: 'quarantine',
+    title: '7–14 Day Quarantine / Isolation Period',
+    detail:
+      'I will isolate the newly adopted stray from existing home pets for 7–14 days and monitor appetite, stool, and energy before gradual introductions.',
+  },
+  {
+    id: 'sterilisation',
+    title: 'Sterilisation (ABC) Commitment',
+    detail:
+      'If not already sterilised, I commit to spaying/neutering at a vet-advised age (typically 6–8 months).',
+  },
+  {
+    id: 'safety_net',
+    title: 'Home Safety, Balcony Mesh & Bite Protocol',
+    detail:
+      'I will secure open balconies/windows with pet-safe mesh, use a collar/harness with an ID tag outside, and seek immediate medical PEP care for any accidental bite or scratch.',
+  },
+] as const;
+
+const ADOPTED_STORAGE_KEY = 'apnadost_adopted_records';
+
+export function loadAdoptedRecords(): AdoptedConfirmationRecord[] {
+  try {
+    const raw = localStorage.getItem(ADOPTED_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveAdoptedRecord(record: AdoptedConfirmationRecord): AdoptedConfirmationRecord[] {
+  const existing = loadAdoptedRecords().filter((item) => item.animalId !== record.animalId);
+  const next = [record, ...existing];
+  try {
+    localStorage.setItem(ADOPTED_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
+
 export function buildWhatsAppLink(phone: string, animal: AnimalRecord, pageUrl: string, likedHook?: string): string {
   const digits = phone.replace(/\D/g, '');
   if (!digits) return '/grievance#ngo-partners';

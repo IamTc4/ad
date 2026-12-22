@@ -1,7 +1,8 @@
 import type { APIRoute } from 'astro';
-import { cities, seedAnimals } from '../data/animals';
+import { cities } from '../data/animals';
 import { blogArticles } from '../data/blog';
 import { guides } from '../data/guides';
+import { listPublicAnimals } from '../lib/server/db';
 
 function escapeXml(value: string): string {
   return value
@@ -12,8 +13,9 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
-export const GET: APIRoute = ({ site }) => {
+export const GET: APIRoute = async ({ locals, site }) => {
   const origin = site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
+  const publicAnimals = await listPublicAnimals(locals.runtime?.env);
 
   const staticUrls = [
     `${origin}/`,
@@ -34,12 +36,13 @@ export const GET: APIRoute = ({ site }) => {
     ...blogArticles.map((post) => `${origin}/blog/${post.slug}`),
   ];
 
-  const animalEntries = seedAnimals.map((animal) => {
+  const animalEntries = publicAnimals.map((animal) => {
     const photos = animal.gallery && animal.gallery.length > 0
       ? animal.gallery
       : [{ url: animal.image, alt: animal.imageAlt, caption: `${animal.name} in ${animal.area}, ${animal.city}` }];
 
     const imageNodes = photos
+      .filter((photo) => !photo.url.startsWith('data:'))
       .map((photo) => {
         const imgLoc = photo.url.startsWith('http') ? photo.url : `${origin}${photo.url}`;
         return `    <image:image>

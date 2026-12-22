@@ -1,138 +1,115 @@
-# Apna Dost — Pre-Launch & Deployment Guide
+# Apna Dost — Complete Cloudflare Workers + D1 Upload & Launch Guide
 
-This guide covers deploying **Apna Dost** (`apna-dost-adopt`) based on the current repository configuration ([package.json](package.json), [astro.config.mjs](astro.config.mjs), [wrangler.jsonc](wrangler.jsonc), [supabase/schema.sql](supabase/schema.sql), and [.env.example](.env.example)).
+This project is built as an **Astro SSR application on Cloudflare Workers + Static Assets + Cloudflare D1 (SQLite)**—all inside **one free Cloudflare account** (no credit card required for Workers, Assets, D1, KV, or Turnstile, and no 7-day database pause trap).
 
-> **Current Codebase Status:** The UI, SSR pages, SEO/GEO feeds, client-side WebP/EXIF compression, 9:16 story poster generator, and database SQL schema are built. However, **all user submissions (`PostAnimalForm`, `AdminQueue`, `SwipeHub` adoption requests, `ShortlistShareView`, `VolunteerHelpForm`) currently save only to browser `localStorage`**. There are no `src/pages/api/*` endpoints wired to Supabase/Neon/ImageKit yet. See Section 1 before opening the site to the public.
-
----
-
-## 1. Pre-Launch Blockers (Must Fix Before Public Launch)
-
-### A. Technical & Functional Blockers
-1. **Wire a Real Backend (`src/pages/api/*` or Supabase Client + RLS):**
-   - Right now, `/post` saves submissions to `localStorage`, `/admin` reads `localStorage`, and `/animal/[slug]` only resolves `seedAnimals` from [src/data/animals.ts](src/data/animals.ts). A pet posted by one user will **not** appear to anyone else, and its `/animal/<slug>` URL will return `404` for other users.
-   - Use [supabase/schema.sql](supabase/schema.sql) (Postgres + PostGIS + RLS) and implement server-side upload/moderation endpoints plus dynamic SSR lookup in `src/pages/animal/[slug].astro`, `src/pages/adopt/**`, `src/pages/sitemap.xml.ts`, and `src/pages/feeds/*`.
-2. **Fix Video Upload Persistence:**
-   - [src/components/PostAnimalForm.tsx](src/components/PostAnimalForm.tsx) creates a temporary browser `URL.createObjectURL(file)` preview for uploaded `.mp4`/`.webm`/`.mov` files, but never persists or uploads the video file (only the optional YouTube/Reel URL field is saved on submit).
-   - Either upload compressed short clips to object storage (e.g. Cloudflare R2 / ImageKit / Cloudinary) via signed upload URLs, or keep video strictly to unlisted YouTube Shorts / Instagram Reel links in v1.
-3. **Protect `/admin` Moderation Route:**
-   - [src/pages/admin.astro](src/pages/admin.astro) is currently completely unauthenticated. Before going live with a real database, require authenticated moderator access (e.g. Supabase Auth with `role = 'ngo_admin'` JWT claim as defined in `supabase/schema.sql`, or Cloudflare Access Zero Trust in front of `/admin`).
-4. **Replace Sample Data & Placeholder Phone Numbers:**
-   - [src/data/animals.ts](src/data/animals.ts) and [src/data/events.ts](src/data/events.ts) contain sample NGOs (`(Sample Partner)`) and placeholder WhatsApp numbers (`919800000001`–`919800000005`). Replace or remove sample listings before launch, and never publish private personal phone numbers of individual rescuers without consent.
-5. **Fix `SESSION` KV Binding Warning for `@astrojs/cloudflare`:**
-   - Running `npm run check` / `npm run build` outputs:
-     `[@astrojs/cloudflare] Enabling sessions with Cloudflare KV with the "SESSION" KV binding.`
-   - Either create a Cloudflare KV namespace named `SESSION` and bind it in [wrangler.jsonc](wrangler.jsonc), or disable Astro sessions if you use stateless JWT/Supabase cookies.
-6. **Fix External `og:image` URL Concatenation & CORS for Story Posters:**
-   - [src/layouts/BaseLayout.astro](src/layouts/BaseLayout.astro) builds `og:image` with `` `${siteOrigin}${ogImage}` ``. Once animal photos are hosted on ImageKit/Cloudinary/R2 (`https://...`), this must check `ogImage.startsWith('http')` so URLs are not doubled.
-   - Ensure your media CDN sends `Access-Control-Allow-Origin: *` (or your domain) so `generateStoryPosterDataUrl` in [src/utils/clientTools.ts](src/utils/clientTools.ts) can render remote photos onto `<canvas>` without a CORS taint error.
-7. **Fix Broken Hindi `hreflang` Links:**
-   - [src/layouts/BaseLayout.astro](src/layouts/BaseLayout.astro) emits `<link rel="alternate" hreflang="hi-IN" href=".../hi<path>">` on every route, while [src/pages/hi/index.astro](src/pages/hi/index.astro) is currently the only `/hi` page. Either add localized `/hi/*` routes or restrict `hreflang="hi-IN"` to pages that actually exist in Hindi.
-8. **Align Production Domain Everywhere:**
-   - Update `https://apnadost.pages.dev` across [astro.config.mjs](astro.config.mjs), [public/robots.txt](public/robots.txt), [public/llms.txt](public/llms.txt), [public/.well-known/ai-catalog.json](public/.well-known/ai-catalog.json), and fallback origins in pages/feeds to match your final `.workers.dev` or custom domain.
-
-### B. Mandatory Legal & Safety Pre-Launch Items (India)
-- Add dedicated legal & safety pages linked in the footer of [src/layouts/BaseLayout.astro](src/layouts/BaseLayout.astro):
-  - `/terms` — **Terms of Use & Intermediary Disclaimer** (explicitly stating the platform is a free community discovery board, not a shelter, vet clinic, or guarantor of animal health/temperament).
-  - `/privacy` — **Privacy Policy (DPDP Act, 2023 compliant)** detailing minimal data collected, purpose, retention, data deletion/export requests, and contact email.
-  - `/grievance` or `/safety` — **Grievance Officer & Content/Takedown Policy** (required for Intermediary Safe Harbour under India's IT Rules, 2021), plus a working **Report Listing** button on `/animal/[slug]` wired to the `reports` table in `supabase/schema.sql`.
-- Enforce **manual moderation (`status = 'pending'`)** on the server so no unreviewed photo, video, or street location ever goes public automatically.
-- Keep **Community Animals** (`listing_type = 'community'`) strictly separate from adoptable pets to comply with **ABC (Dogs) Rules, 2023** (no arbitrary relocation of sterilised community dogs).
-- Update `NGO` Schema.org claims in [src/layouts/BaseLayout.astro](src/layouts/BaseLayout.astro) and copy to match your actual legal entity status (use `Organization` / "Volunteer Community Initiative" unless you are a registered Trust, Society, or Section 8 company).
+> **Note for Client Accounts:** Because you are deploying to your **client's Cloudflare account**, run these steps while logged into **the client's** Cloudflare account (or via GitHub connected to the client's Cloudflare Dashboard).
 
 ---
 
-## 2. Step-by-Step Deployment (Cloudflare Workers + Assets)
+## 1. Turn Off Broken GitHub Pages Jekyll Builds (Important)
+If GitHub Pages is enabled on `IamTc4/ad` or `IamTc4/adoptus`, GitHub tries to run **Jekyll** and fails:
+1. Open the GitHub repository → **Settings** → **Pages**.
+2. Under **Build and deployment → Source**, select **None**.
 
-This repo is configured for **Cloudflare Workers with Static Assets** (`wrangler.jsonc` sets `"main": "./dist/_worker.js/index.js"` and `"assets": { "binding": "ASSETS", "directory": "./dist" }`) using `@astrojs/cloudflare` v12 (`output: 'server'`).
+---
 
-### Step 1: Prerequisites
-- **Node.js 20+** and `npm`
-- **Cloudflare account** (free tier includes Workers + Static Assets)
-- **Supabase** (or Neon Postgres) account for DB & Auth
-- **ImageKit** or **Cloudinary** (no credit card required) or **Cloudflare R2** (card required) for media
-- **Telegram Bot** (`@BotFather`) for zero-cost moderation alerts
+## 2. What Backend Features Are Built In
+- **Database (`DB` binding, Cloudflare D1):** [d1/schema.sql](d1/schema.sql) stores `animals`, `media_blobs` (client-compressed WebP photos served at `/api/media/[id]`), `adoption_confirmations` (signed ₹0 checklist + experience stories), `adoption_requests`, `reports`, and `volunteer_pledges`.
+- **Videos:** Posters paste an unlisted **YouTube Shorts / Instagram Reel HTTPS URL** (₹0 video storage, saved on the pet page).
+- **Moderation & Anti-Spam:**
+  - `AUTO_PUBLISH="false"` (default): new posts enter `/admin` as `pending` until a moderator approves them.
+  - `AUTO_PUBLISH="true"`: posts publish immediately, protected by **Cloudflare Turnstile**, server-side zero-sale keyword blocking, and **Auto-Hide on 3+ Reports** (`status = 'flagged'`).
+- **Protected `/admin` Queue:** Requires the `ADMIN_TOKEN` secret passphrase (`HttpOnly` HMAC-SHA256 cookie).
+- **Legal & Rights Pages:** `/terms`, `/privacy`, and `/grievance` (reads `GRIEVANCE_EMAIL` env var automatically).
 
-### Step 2: Provision Database & Auth (Supabase)
-1. Create a new Supabase project in Mumbai (`ap-south-1`) for low latency in India.
-2. Open **SQL Editor** in Supabase and run the full contents of [supabase/schema.sql](supabase/schema.sql).
-3. Verify PostGIS is enabled and RLS is active on all 6 tables (`animals`, `adopter_profiles`, `adoption_requests`, `shortlists`, `shortlist_shares`, `reports`).
-4. In **Authentication → Providers**, enable **Email (Magic Link)** and optionally **Google OAuth** (avoid paid SMS OTP).
-5. Create a moderator user and assign custom JWT role claim `ngo_admin` (or configure an admin allowlist) so RLS policies for `ngo_admin` work.
-6. Set up **Database Keep-Alive & Backup** (to prevent Supabase Free's 7-day inactivity pause):
-   - In your GitHub repo **Settings → Secrets and variables → Actions**, add:
-     - `SUPABASE_URL`
-     - `SUPABASE_ANON_KEY`
-     - `DATABASE_URL` (Postgres connection string for `pg_dump`)
-   - The workflow [.github/workflows/keepalive-and-backup.yml](.github/workflows/keepalive-and-backup.yml) runs every 3 days at `04:00 UTC`.
+---
 
-### Step 3: Provision Cloudflare Turnstile & KV (if using sessions)
-1. In Cloudflare Dashboard → **Turnstile**, add your domain (plus `localhost` for testing) to get `PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`.
-2. Authenticate Wrangler locally:
+## 3. Step-by-Step Upload to Client's Cloudflare Account (CLI Method — Recommended)
+
+### Step 1: Switch Wrangler to the Client's Cloudflare Account
+In PowerShell inside `c:\work\adopt`:
+```powershell
+npx wrangler logout
+npx wrangler login
+```
+Your browser opens—**sign in with the client's Cloudflare account** and approve access. Confirm which account is active:
+```powershell
+npx wrangler whoami
+```
+
+### Step 2: Create the Cloudflare D1 Database & Apply Schema
+1. Create the D1 database in the client's account (closest region to India is APAC, e.g. `apac` hint if prompted):
    ```powershell
-   npx wrangler login
+   npx wrangler d1 create apna-dost-db
    ```
-3. Create the `SESSION` KV namespace (or disable sessions in `astro.config.mjs` if not needed):
+2. Copy the `database_id` printed in the terminal and replace `"00000000-0000-0000-0000-000000000000"` in [wrangler.jsonc](wrangler.jsonc).
+3. Create the tables in the remote D1 database:
+   ```powershell
+   npx wrangler d1 execute apna-dost-db --remote --file=d1/schema.sql
+   ```
+*(Optional for local testing before deploying: run with `--local` instead of `--remote`.)*
+
+### Step 3: Create the `SESSION` KV Namespace (Clears Astro KV Warning)
+1. Create the KV namespace:
    ```powershell
    npx wrangler kv namespace create SESSION
    ```
-   Add the returned `id` to `wrangler.jsonc`:
+2. Add the returned block to [wrangler.jsonc](wrangler.jsonc):
    ```jsonc
    "kv_namespaces": [
-     { "binding": "SESSION", "id": "<YOUR_KV_NAMESPACE_ID>" }
+     {
+       "binding": "SESSION",
+       "id": "<PASTE_KV_ID_FROM_TERMINAL>"
+     }
    ]
    ```
-4. Update `wrangler.jsonc` observability if you also want Worker traces:
-   ```jsonc
-   "observability": {
-     "enabled": true,
-     "traces": { "enabled": true }
-   }
+
+### Step 4: Configure Variables & Secrets (Client Account)
+1. **Non-secret variables in [wrangler.jsonc](wrangler.jsonc) `"vars"`** (or in Cloudflare Dashboard → **Worker → Settings → Variables and Secrets**):
+   - `GRIEVANCE_EMAIL`: e.g. `"help@yourdomain.in"` (displayed on `/grievance`)
+   - `AUTO_PUBLISH`: `"false"` (moderator approves before live) or `"true"` (auto-publish + 3-report auto-hide)
+   - `PUBLIC_TURNSTILE_SITE_KEY`: Site key from client's Cloudflare Dashboard → **Turnstile** (add your `.workers.dev` and custom domain + `localhost`)
+2. **Encrypted secrets via Wrangler** (run once; Wrangler prompts securely so values are never stored in git):
+   ```powershell
+   npx wrangler secret put ADMIN_TOKEN
    ```
-   Then regenerate binding types:
+   *(Pick a strong passphrase—you will enter this on `/admin` to unlock moderation.)*
+   Optional (recommended for production):
+   ```powershell
+   npx wrangler secret put TURNSTILE_SECRET_KEY
+   npx wrangler secret put TELEGRAM_BOT_TOKEN
+   npx wrangler secret put TELEGRAM_CHAT_ID
+   ```
+
+### Step 5: Update Domain & Sync Types
+1. Update `site` in [astro.config.mjs](astro.config.mjs) and URLs in [public/robots.txt](public/robots.txt), [public/llms.txt](public/llms.txt), and [public/.well-known/ai-catalog.json](public/.well-known/ai-catalog.json) to match the client's final `.workers.dev` or custom domain.
+2. Regenerate Worker types, check, build, and deploy:
    ```powershell
    npx wrangler types
+   $env:ASTRO_TELEMETRY_DISABLED="1"
+   npm run check
+   npm run build
+   npx wrangler deploy
    ```
 
-### Step 4: Configure Environment Variables & Secrets
-Copy `.env.example` to `.dev.vars` (for local `wrangler dev`) or `.env` (for `astro dev`):
-- Public vars (`PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `PUBLIC_IMAGEKIT_URL_ENDPOINT`, `PUBLIC_TURNSTILE_SITE_KEY`) can live in `wrangler.jsonc` `"vars"` or `.env` at build time.
-- Private secrets **must** be uploaded via Wrangler secrets (never committed to git):
-  ```powershell
-  npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-  npx wrangler secret put IMAGEKIT_PRIVATE_KEY
-  npx wrangler secret put TURNSTILE_SECRET_KEY
-  npx wrangler secret put TELEGRAM_BOT_TOKEN
-  npx wrangler secret put TELEGRAM_CHAT_ID
-  npx wrangler secret put BREVO_API_KEY
-  ```
+---
 
-### Step 5: Verify Build & Local Preview
-On Windows PowerShell (disable Astro telemetry if needed in restricted environments):
-```powershell
-npm ci
-$env:ASTRO_TELEMETRY_DISABLED="1"
-npm run check
-npm run build
-npm run preview
-```
-Verify locally in the browser:
-- `/` (Home + Swipe Deck + Map view)
-- `/adopt` and `/adopt/dogs/pune`
-- `/animal/bruno-kothrud-pune-8f3a`
-- `/post`, `/sos`, `/events`, `/stories`, `/readiness`, `/guides`, `/blog`
-- `/sitemap.xml`, `/feeds/adoptable.json`, `/feeds/adoptable.xml`, `/robots.txt`, `/llms.txt`
+## 4. Alternative: Auto-Deploy via Client's Cloudflare Dashboard + GitHub
+If the client prefers automatic deploys on every `git push`:
+1. Complete **Steps 2 & 3** above (or create the D1 database `apna-dost-db` and KV `SESSION` in the client's Cloudflare Dashboard, put their IDs in `wrangler.jsonc`, and run `d1/schema.sql` in the D1 Console in the dashboard, then push to GitHub).
+2. In the client's Cloudflare Dashboard → **Compute (Workers) → Workers & Pages → Create → Import a repository**.
+3. Connect the GitHub repo (`main` branch):
+   - **Build command:** `npm run build`
+   - **Deploy command:** `npx wrangler deploy`
+   - **Build environment variable:** `ASTRO_TELEMETRY_DISABLED` = `1`
+4. In the Worker's **Settings → Variables and Secrets**, add `ADMIN_TOKEN`, `GRIEVANCE_EMAIL`, `AUTO_PUBLISH`, `PUBLIC_TURNSTILE_SITE_KEY`, and `TURNSTILE_SECRET_KEY`.
+5. In **Settings → Domains & Routes**, attach the client's custom domain (Cloudflare automatically provides HTTPS and hides personal server details behind its proxy).
 
-### Step 6: Deploy to Cloudflare Workers
-Deploy the built `./dist` worker and static assets:
-```powershell
-npx wrangler deploy
-```
-*(Note: If you choose Cloudflare Pages instead of Workers, connect your GitHub repository with build command `npm run build` and output directory `dist`, or run `npx wrangler pages deploy dist`; remove or adapt the Worker-specific `"main"` field in `wrangler.jsonc` if deploying via Pages.)*
+---
 
-### Step 7: Post-Deploy Checklist
-1. Attach your custom domain in Cloudflare Workers & Pages → **Settings → Domains & Routes** (Cloudflare proxies traffic and hides your origin/identity).
-2. Enable **Cloudflare Web Analytics** (cookie-free, zero GDPR/DPDP tracking bloat).
-3. In Cloudflare Security settings, verify **AI Bots / Bot Fight Mode** does not block `Googlebot`, `Bingbot`, `OAI-SearchBot`, `GPTBot`, `ClaudeBot`, or `PerplexityBot` on public `/adopt`, `/animal`, and `/guides` routes if you want search/AI discovery.
-4. Submit `https://<your-domain>/sitemap.xml` in **Google Search Console** and **Bing Webmaster Tools**.
-5. Test an end-to-end submission from a mobile phone on 4G: upload photo → confirm EXIF stripped & location fuzzed → approve in `/admin` → open pet page → share WhatsApp/Instagram card → submit adoption confirmation.
+## 5. Post-Deploy Verification Checklist
+1. Open `https://<client-domain>/post` → upload 1–2 compressed photos, pin a location, submit → verify it saves without errors.
+2. Open `https://<client-domain>/admin` → enter your `ADMIN_TOKEN` passphrase → verify the submission appears and click **Approve**.
+3. Open the new `/animal/<slug>` page → test **Confirm adoption (₹0) & sign form** and **Report listing** → verify `/stories` updates.
+4. Check `/sitemap.xml`, `/feeds/adoptable.json`, `/terms`, `/privacy`, and `/grievance` (confirm `GRIEVANCE_EMAIL` is shown).
+5. In Cloudflare Security settings, verify **AI Bots / Bot Fight Mode** is not blocking search crawlers on `/adopt`, `/animal`, and `/guides`, and submit `/sitemap.xml` in Google Search Console & Bing Webmaster Tools.

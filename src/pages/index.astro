@@ -2,13 +2,15 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SwipeHub from '../components/SwipeHub';
 import WhyAdoptIndieSection from '../components/WhyAdoptIndieSection.astro';
-import { cities, seedAnimals } from '../data/animals';
+import { cities } from '../data/animals';
 import { guides } from '../data/guides';
 import { getCopy } from '../data/i18n';
+import { listPublicAnimals } from '../lib/server/db';
 
 const t = getCopy('en');
-const heroDog = seedAnimals[0];
-const heroCat = seedAnimals[2];
+const allAnimals = await listPublicAnimals(Astro.locals.runtime?.env);
+const heroDog = allAnimals.find((a) => a.species === 'dog' && a.status !== 'adopted') ?? allAnimals[0];
+const heroCat = allAnimals.find((a) => a.species === 'cat' && a.status !== 'adopted') ?? allAnimals[1] ?? allAnimals[0];
 
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
 const webSiteSchema = {
@@ -83,7 +85,12 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-r
     </div>
   </section>
 
-  <SwipeHub client:load initialAnimals={seedAnimals} lang="en" />
+  <SwipeHub
+    client:load
+    initialAnimals={allAnimals}
+    lang="en"
+    turnstileSiteKey={Astro.locals.runtime?.env?.PUBLIC_TURNSTILE_SITE_KEY || ''}
+  />
 
   <WhyAdoptIndieSection />
 

@@ -1,14 +1,16 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import SwipeHub from '../../../components/SwipeHub';
-import { cities, seedAnimals } from '../../../data/animals';
+import { cities } from '../../../data/animals';
+import { listPublicAnimals } from '../../../lib/server/db';
 
 const { species = 'dogs', city = 'pune' } = Astro.params;
 const cityMeta = cities.find((c) => c.slug === city) ?? cities[0];
 const speciesSingular = species === 'cats' ? 'cat' : 'dog';
 const speciesLabel = species === 'cats' ? 'cats' : 'dogs';
 
-const cityAnimals = seedAnimals.filter(
+const allAnimals = await listPublicAnimals(Astro.locals.runtime?.env);
+const cityAnimals = allAnimals.filter(
   (a) => a.listingType === 'adoption_ready' && a.status !== 'adopted' && a.citySlug === cityMeta.slug && a.species === speciesSingular,
 );
 
@@ -91,9 +93,10 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-r
 
   <SwipeHub
     client:load
-    initialAnimals={seedAnimals}
+    initialAnimals={allAnimals}
     initialCity={cityMeta.slug}
     initialSpecies={speciesSingular}
+    turnstileSiteKey={Astro.locals.runtime?.env?.PUBLIC_TURNSTILE_SITE_KEY || ''}
   />
 
   <section class="section-band section-band-tinted">

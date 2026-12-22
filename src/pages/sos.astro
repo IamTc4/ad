@@ -1,10 +1,11 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import VolunteerHelpForm from '../components/VolunteerHelpForm';
-import { seedAnimals } from '../data/animals';
 import { buildWhatsAppLink } from '../utils/clientTools';
+import { listPublicAnimals } from '../lib/server/db';
 
-const urgentAnimals = seedAnimals.filter((a) => a.listingType === 'needs_rescue');
+const allAnimals = await listPublicAnimals(Astro.locals.runtime?.env);
+const urgentAnimals = allAnimals.filter((a) => a.listingType === 'needs_rescue');
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
 ---
 
@@ -60,7 +61,7 @@ const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnados
         </p>
       </div>
 
-      <VolunteerHelpForm client:load />
+      <VolunteerHelpForm client:load turnstileSiteKey={Astro.locals.runtime?.env?.PUBLIC_TURNSTILE_SITE_KEY || ''} />
     </div>
   </section>
 </BaseLayout>

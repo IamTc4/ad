@@ -2,10 +2,12 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import EcomCatalog from '../../components/EcomCatalog';
 import WhyAdoptIndieSection from '../../components/WhyAdoptIndieSection.astro';
-import { cities, seedAnimals } from '../../data/animals';
+import { cities } from '../../data/animals';
+import { listPublicAnimals } from '../../lib/server/db';
 
 const hasQueryFilters = Astro.url.search.length > 0;
-const activeCatalog = seedAnimals.filter((a) => a.status !== 'adopted' && a.listingType !== 'community');
+const allAnimals = await listPublicAnimals(Astro.locals.runtime?.env);
+const activeCatalog = allAnimals.filter((a) => a.status !== 'adopted' && a.listingType !== 'community');
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
 
 const schemas = [
@@ -68,7 +70,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-r
 
   <section class="section-band" style="padding-top: 0;">
     <div class="container">
-      <EcomCatalog client:load initialAnimals={seedAnimals} />
+      <EcomCatalog client:load initialAnimals={allAnimals} />
     </div>
   </section>
 

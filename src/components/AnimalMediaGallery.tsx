@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Expand, Film, X } from 'lucide-react';
 import type { AnimalGalleryPhoto } from '../data/animals';
 
@@ -12,6 +12,15 @@ export default function AnimalMediaGallery({ animalName, photos, videoUrl }: Ani
   const [activeIndex, setActiveIndex] = useState(0);
   const [showVideo, setShowVideo] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setLightboxOpen(false);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxOpen]);
 
   const safePhotos = photos.length > 0 ? photos : [];
   const activePhoto = safePhotos[activeIndex] ?? safePhotos[0];
@@ -137,7 +146,15 @@ export default function AnimalMediaGallery({ animalName, photos, videoUrl }: Ani
 
       {/* Fullscreen Lightbox */}
       {lightboxOpen && activePhoto && (
-        <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label={`${animalName} photo lightbox`}>
+        <div
+          className="sheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${animalName} photo lightbox`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLightboxOpen(false);
+          }}
+        >
           <div className="sheet-panel" style={{ maxWidth: '820px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <strong className="tabular">

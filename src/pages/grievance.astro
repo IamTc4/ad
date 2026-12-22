@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+
+const grievanceEmail = Astro.locals.runtime?.env?.GRIEVANCE_EMAIL?.trim() || '';
 ---
 
 <BaseLayout
@@ -26,7 +28,17 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           If a listing contains an unconsented face or vehicle number, inaccurate location, copyright violation, animal cruelty, or suspected commercial sale, report it immediately for removal.
         </p>
         <ul style="margin: 0; padding-left: 1.2rem; display: grid; gap: 6px; color: var(--color-muted);">
-          <li><strong>Designated Grievance Contact (Required before public launch):</strong> Replace this placeholder with your collaborating NGO&apos;s designated Grievance Officer name and official email before enabling public uploads.</li>
+          <li>
+            <strong>Designated Grievance Contact:</strong>{' '}
+            {grievanceEmail ? (
+              <a href={`mailto:${grievanceEmail}`}>{grievanceEmail}</a>
+            ) : (
+              <span>
+                Set <code>GRIEVANCE_EMAIL</code> in Cloudflare Worker variables (or list your collaborating NGO&apos;s official grievance email) before opening public uploads.
+              </span>
+            )}
+          </li>
+          <li><strong>Auto-Hide Safeguard:</strong> Every listing has a Report button; 3+ community reports automatically hide the listing from public view pending moderation.</li>
           <li><strong>Target Response:</strong> Acknowledge complaints within 24 hours and act on valid takedowns promptly under applicable Indian intermediary rules.</li>
         </ul>
       </div>

@@ -1,9 +1,10 @@
 import type { APIRoute } from 'astro';
-import { seedAnimals } from '../../data/animals';
+import { listPublicAnimals } from '../../lib/server/db';
 
-export const GET: APIRoute = ({ site }) => {
+export const GET: APIRoute = async ({ locals, site }) => {
   const origin = site?.toString().replace(/\/$/, '') || 'https://apnadost.pages.dev';
-  const publicList = seedAnimals
+  const allAnimals = await listPublicAnimals(locals.runtime?.env);
+  const publicList = allAnimals
     .filter((a) => a.listingType === 'adoption_ready' && a.status !== 'adopted')
     .map((a) => ({
       id: a.id,

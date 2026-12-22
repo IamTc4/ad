@@ -1,6 +1,8 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PostAnimalForm from '../components/PostAnimalForm';
+
+const turnstileSiteKey = Astro.locals.runtime?.env?.PUBLIC_TURNSTILE_SITE_KEY || '';
 ---
 
 <BaseLayout
@@ -13,7 +15,7 @@ import PostAnimalForm from '../components/PostAnimalForm';
       <p class="hero-lead" style="margin: 10px 0 28px;">
         Attach a photo, pick the animal’s status, and pin the neighbourhood.
       </p>
-      <PostAnimalForm client:load />
+      <PostAnimalForm client:load turnstileSiteKey={turnstileSiteKey} />
     </div>
   </section>
 </BaseLayout>
